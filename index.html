@@ -173,13 +173,22 @@ function reporte(){
   ['Ventas y alimento'],['Animales vendidos',sum(ventas,'cantidad')],['Kilos vendidos',dec(sum(ventas,'peso'))],['Reparto de alimento (kg)',dec(alim('Consumo / Reparto Diario'))],['Alimento en lotes (kg)',dec(sum(lotes,'alimentoKg'))],['Ingreso a bodega (kg)',dec(alim('Ingreso a Bodega/Silo'))],
   ['Sanidad y control'],['Aplicaciones de medicamentos',de('sanidad').length],['Observaciones',de('observacion').length],['Incidencias',de('incidencia').length],
   ['Inventario a la fecha de envío'],...['Vacía','Servida','Gestante','Lactante'].map(e=>['Cerdas: '+e,cerdas.filter(c=>c.estado===e).length]),['Animales en lotes',[...L.values()].reduce((a,l)=>a+Math.max(0,l.n),0)]];
-  const mov=[['Fecha','Módulo','Cerda','Lote','Detalle','Responsable','Estado'],...records.filter(r=>!eliminado(r)&&String(r.fecha).startsWith(mes)).sort((a,b)=>(a.fecha+a.timestamp).localeCompare(b.fecha+b.timestamp)).map(r=>{
-    const def=(FORMS[r.moduloId]||[])[2]||[];
-    return[fmt(r.fecha),title(r),r.data.idCerda||'',r.data.lote||'',Object.entries(r.data).filter(([k])=>!['idCerda','lote','firmaImg'].includes(k)).map(([k,v])=>`${(def.find(f=>f.id===k)||{}).label||k}: ${v}`).join(' | '),r.responsable,r.estado]})];
-  const hc=[['Cerda','Estado','Partos','Ubicación','Raza'],...cerdas.map(c=>[c.id,c.estado,n(c.info.paridad)+c.partos.length,c.info.ubicacion||'',c.info.raza||''])];
-  const hl=[['Lote','Fase','Animales','Peso (kg)','Ubicación'],...[...L.values()].map(l=>[l.id,l.fase,l.n,l.peso?n(l.peso):'',l.ubicacion])];
   const encabezado=[[head.granja||'Granja NICCHITTA'],['Mes',mes.split('-').reverse().join('/')],['Generado por',head.responsable||'']];
-  return{resumen,encabezado,hojas:[['Resumen',[...encabezado,...resumen]],['Movimientos',mov],['Cerdas',hc],['Lotes',hl]]};
+  const tabla=(nombre,cab,filas)=>({nombre,filas:[cab,...filas],tabla:true});
+  return{resumen,hojas:[{nombre:'Resumen',filas:[...encabezado,...resumen]},...hojasModulos(records.filter(r=>String(r.fecha).startsWith(mes))),
+    tabla('Cerdas',['Cerda','Estado','Partos','Ubicación','Raza'],cerdas.map(c=>[c.id,c.estado,n(c.info.paridad)+c.partos.length,c.info.ubicacion||'',c.info.raza||''])),
+    tabla('Lotes',['Lote','Fase','Animales','Peso (kg)','Ubicación'],[...L.values()].map(l=>[l.id,l.fase,l.n,l.peso?n(l.peso):'',l.ubicacion]))]};
+}
+function hojasModulos(lista){
+  const grupos=new Map();
+  lista.filter(r=>!eliminado(r)&&r.moduloId!=='eliminado').sort((a,b)=>(a.fecha+a.timestamp).localeCompare(b.fecha+b.timestamp)).forEach(r=>{
+    const nombre=(FORMS[r.moduloId]?title({...r,moduloLabel:FORMS[r.moduloId][0]}):OLD[r.moduloId]||r.moduloId).replace(/[\\\/?*\[\]:]/g,'-').replace(/[^\p{L}\p{N} ()\-]/gu,'').trim().slice(0,31);
+    if(!grupos.has(nombre))grupos.set(nombre,[]);grupos.get(nombre).push(r)});
+  return[...grupos].map(([nombre,rs])=>{
+    const def=(FORMS[rs[0].moduloId]||[])[2]||[], claves=[...new Set([...def.map(f=>f.id),...rs.flatMap(r=>Object.keys(r.data))])].filter(k=>k!=='firmaImg'&&rs.some(r=>r.data[k]!==undefined));
+    const valor=(r,k)=>{const v=r.data[k]??'';if((def.find(f=>f.id===k)||{}).type==='number'&&v!=='')return Number(v);return(def.find(f=>f.id===k)||{}).type==='date'?fmt(v):v};
+    return{nombre,tabla:true,filas:[['Fecha',...claves.map(k=>(def.find(f=>f.id===k)||{}).label||k),'Responsable','Estado'],...rs.map(r=>[fmt(r.fecha),...claves.map(k=>valor(r,k)),r.responsable,r.estado])]};
+  });
 }
 /* Excel real (.xlsx) sin librerías, para que funcione sin internet */
 function zip(files){
@@ -199,29 +208,29 @@ function zip(files){
 function xlsx(hojas){
   const x=v=>String(v??'').replace(/[\x00-\x08\x0B\x0C\x0E-\x1F]/g,'').replace(/[&<>"]/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;'}[c]));
   const ns='http://schemas.openxmlformats.org/', head_='<?xml version="1.0" encoding="UTF-8" standalone="yes"?>';
-  const cell=(v,bold)=>typeof v==='number'?`<c${bold?' s="1"':''}><v>${v}</v></c>`:`<c t="inlineStr"${bold?' s="1"':''}><is><t xml:space="preserve">${x(v)}</t></is></c>`;
-  const sheet=(rows,i)=>`${head_}<worksheet xmlns="${ns}spreadsheetml/2006/main"><cols>${(i?[14,24,14,14,50,22,12]:[42,18]).map((w,k)=>`<col min="${k+1}" max="${k+1}" width="${w}" customWidth="1"/>`).join('')}</cols><sheetData>${rows.map((r,j)=>`<row>${r.map(v=>cell(v,i?j===0:r.length===1)).join('')}</row>`).join('')}</sheetData></worksheet>`;
+  const col=i=>String.fromCharCode(65+(i%26));
+  const ref=(i,j)=>(i>25?String.fromCharCode(64+Math.floor(i/26)):'')+col(i)+(j+1);
+  const cell=(v,st,i,j)=>typeof v==='number'&&isFinite(v)?`<c r="${ref(i,j)}" s="${st}"><v>${v}</v></c>`:`<c r="${ref(i,j)}" s="${st}" t="inlineStr"><is><t xml:space="preserve">${x(v)}</t></is></c>`;
+  const sheet=h=>{
+    const nc=Math.max(...h.filas.map(r=>r.length));
+    const anchos=[...Array(nc)].map((_,i)=>Math.min(45,Math.max(12,...h.filas.filter(r=>r.length>1).map(r=>String(r[i]??'').length+3))));
+    const filas=h.filas.map((r,j)=>{
+      const st=h.tabla?(j?3:2):j===0?1:r.length===1?2:3;
+      const v=!h.tabla&&r.length===1&&j?[r[0],'']:r;
+      return `<row r="${j+1}">${v.map((c,i)=>cell(c,st,i,j)).join('')}</row>`}).join('');
+    return `${head_}<worksheet xmlns="${ns}spreadsheetml/2006/main"><sheetPr><pageSetUpPr fitToPage="1"/></sheetPr><sheetViews><sheetView workbookViewId="0">${h.tabla?'<pane ySplit="1" topLeftCell="A2" activePane="bottomLeft" state="frozen"/>':''}</sheetView></sheetViews><cols>${anchos.map((w,i)=>`<col min="${i+1}" max="${i+1}" width="${w}" customWidth="1"/>`).join('')}</cols><sheetData>${filas}</sheetData><pageMargins left="0.4" right="0.4" top="0.5" bottom="0.5" header="0.2" footer="0.2"/><pageSetup orientation="${nc>4?'landscape':'portrait'}" fitToWidth="1" fitToHeight="0"/></worksheet>`};
   const rel=(id,type,target)=>`<Relationship Id="${id}" Type="${ns}officeDocument/2006/relationships/${type}" Target="${target}"/>`, rels=a=>`${head_}<Relationships xmlns="${ns}package/2006/relationships">${a}</Relationships>`;
   const ct=(part,t)=>`<Override PartName="${part}" ContentType="application/vnd.openxmlformats-officedocument.spreadsheetml.${t}+xml"/>`;
   return new Blob(zip([
     ['[Content_Types].xml',`${head_}<Types xmlns="${ns}package/2006/content-types"><Default Extension="rels" ContentType="application/vnd.openxmlformats-package.relationships+xml"/><Default Extension="xml" ContentType="application/xml"/>${ct('/xl/workbook.xml','sheet.main')}${ct('/xl/styles.xml','styles')}${hojas.map((_,i)=>ct(`/xl/worksheets/sheet${i+1}.xml`,'worksheet')).join('')}</Types>`],
     ['_rels/.rels',rels(rel('r1','officeDocument','xl/workbook.xml'))],
-    ['xl/workbook.xml',`${head_}<workbook xmlns="${ns}spreadsheetml/2006/main" xmlns:r="${ns}officeDocument/2006/relationships"><sheets>${hojas.map(([nm],i)=>`<sheet name="${nm}" sheetId="${i+1}" r:id="r${i+1}"/>`).join('')}</sheets></workbook>`],
+    ['xl/workbook.xml',`${head_}<workbook xmlns="${ns}spreadsheetml/2006/main" xmlns:r="${ns}officeDocument/2006/relationships"><sheets>${hojas.map((h,i)=>`<sheet name="${x(h.nombre)}" sheetId="${i+1}" r:id="r${i+1}"/>`).join('')}</sheets></workbook>`],
     ['xl/_rels/workbook.xml.rels',rels(hojas.map((_,i)=>rel('r'+(i+1),'worksheet',`worksheets/sheet${i+1}.xml`)).join('')+rel('rs','styles','styles.xml'))],
-    ['xl/styles.xml',`${head_}<styleSheet xmlns="${ns}spreadsheetml/2006/main"><fonts count="2"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="11"/><name val="Calibri"/></font></fonts><fills count="2"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill></fills><borders count="1"><border/></borders><cellStyleXfs count="1"><xf/></cellStyleXfs><cellXfs count="2"><xf xfId="0"/><xf xfId="0" fontId="1" applyFont="1"/></cellXfs></styleSheet>`],
-    ...hojas.map(([,rows],i)=>[`xl/worksheets/sheet${i+1}.xml`,sheet(rows,i)])
+    ['xl/styles.xml',`${head_}<styleSheet xmlns="${ns}spreadsheetml/2006/main"><fonts count="4"><font><sz val="11"/><name val="Calibri"/></font><font><b/><sz val="16"/><color rgb="FF2E7D32"/><name val="Calibri"/></font><font><b/><sz val="11"/><color rgb="FFFFFFFF"/><name val="Calibri"/></font><font><sz val="11"/><name val="Calibri"/></font></fonts><fills count="3"><fill><patternFill patternType="none"/></fill><fill><patternFill patternType="gray125"/></fill><fill><patternFill patternType="solid"><fgColor rgb="FF2E7D32"/></patternFill></fill></fills><borders count="2"><border/><border><left style="thin"/><right style="thin"/><top style="thin"/><bottom style="thin"/></border></borders><cellStyleXfs count="1"><xf/></cellStyleXfs><cellXfs count="4"><xf xfId="0"/><xf xfId="0" fontId="1" applyFont="1"/><xf xfId="0" fontId="2" fillId="2" borderId="1" applyFont="1" applyFill="1" applyBorder="1" applyAlignment="1"><alignment vertical="center" wrapText="1"/></xf><xf xfId="0" fontId="3" borderId="1" applyBorder="1" applyAlignment="1"><alignment horizontal="left" vertical="top" wrapText="1"/></xf></cellXfs></styleSheet>`],
+    ...hojas.map((h,i)=>[`xl/worksheets/sheet${i+1}.xml`,sheet(h)])
   ]),{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
 }
 function guardar(blob,name){const u=URL.createObjectURL(blob),a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),2000)}
-/* Android no permite compartir .xlsx desde el navegador: se envía en CSV, que Excel abre */
-async function enviar(){
-  const r=reporte(), cell=v=>{let t=String(typeof v==='number'?String(v).replace('.',','):v??'').replace(/"/g,'""');if(/^[=+\-@]/.test(t)&&!/^-?\d+(,\d+)?$/.test(t))t="'"+t;return `"${t}"`};
-  const rows=r.hojas.flatMap(([nm,rs])=>[[nm.toUpperCase()],...rs,[]]);
-  const file=new File(['\uFEFF'+rows.map(x=>x.map(cell).join(';')).join('\r\n')],`Estadistica_NICCHITTA_${mes}.csv`,{type:'text/csv'});
-  if(navigator.canShare?.({files:[file]})){try{await navigator.share({files:[file],title:'Estadística '+mes})}catch(e){if(e.name!=='AbortError'){guardar(file,file.name);alert('Se descargó el archivo. Adjúntalo desde tus Descargas.')}}}
-  else{guardar(file,file.name);alert('Se descargó el archivo. Adjúntalo desde tus Descargas en WhatsApp o correo.')}
-}
-
 /* ---------- Eliminar cerda: no se borra de la nube (volvería desde otro teléfono), se anula y se oculta ---------- */
 let verBajas=false;
 const eliminado=r=>r.correcciones.some(c=>c.accion==='ELIMINAR');
@@ -281,7 +290,7 @@ function recordCard(r){
 const VIEWS={
   inicio,
   mes(){const r=reporte();return `<div class="card"><h2>📊 Estadística del mes</h2><label>Mes</label><input type="month" id="mes" value="${mes}">
-    <p><button class="ok" data-do="enviar">📤 Enviar por WhatsApp o correo</button></p><p><button class="ok" data-do="xlsx">📥 Descargar Excel completo</button></p></div>
+    <p><button class="ok" data-do="xlsx">📥 Descargar Excel del mes</button></p><p style="font-size:.85rem">Para enviarlo: en WhatsApp toca 📎 → Documento y elige el archivo.</p></div>
     <div class="card">${r.resumen.map(x=>x.length===1?`<h2 style="margin-top:12px">${esc(x[0])}</h2>`:row(x[0],x[1])).join('')}</div>`},
   tareas(){const t=tasks(build().S);return `<div class="card"><h2>📋 Tareas pendientes</h2>${t.map(([c,k,txt,f])=>`<button class="item" data-go="f:${k}" data-v="${esc(c.id)}"><b>${esc(c.id)}</b> — ${txt}<br><small>${fmt(f)} ${f<fecha?'(atrasada)':''}</small></button>`).join('')||'<p>No hay tareas pendientes.</p>'}</div>`},
   cerdas(){const{S}=build();return `<div class="card"><h2>🪪 Cerdas</h2><input id="buscar" placeholder="Buscar número">${[...S.values()].filter(c=>verBajas||c.estado!=='Baja').map(c=>`<button class="item sow" data-go="ficha" data-v="${esc(c.id)}"><b>${esc(c.id)}</b> <span class="tag">${c.estado}</span> <small>${esc(c.info.ubicacion)}</small></button>`).join('')||'<p>No hay cerdas activas.</p>'}<div class="acts"><button data-do="bajas">${verBajas?'Ocultar dadas de baja':'Ver dadas de baja ('+[...S.values()].filter(c=>c.estado==='Baja').length+')'}</button></div></div>`},
@@ -301,7 +310,7 @@ const VIEWS={
   inventario(){const{S,L}=build(), est=['Vacía','Servida','Gestante','Lactante','Baja'];const lech=[...S.values()].reduce((a,c)=>a+(c.estado==='Lactante'?c.lechones:0),0);
     return `<div class="card"><h2>📦 Cerdas</h2>${est.map(e=>row(e,[...S.values()].filter(c=>c.estado===e).length)).join('')}${row('Lechones en lactancia',lech)}</div>
     <div class="card"><h2>Lotes</h2>${[...L.values()].map(l=>row(`${l.id} • ${l.fase}${l.ubicacion?' • '+l.ubicacion:''}`,`${l.n} animales${l.peso?' • '+l.peso+' kg':''}`)).join('')||'<p>Sin lotes todavía.</p>'}</div>`},
-  registros(){return `<div class="card"><h2>🗂️ Registros (${records.filter(r=>!eliminado(r)).length})</h2><div class="acts"><button data-do="csv">📥 Excel (CSV)</button><button data-do="json">💾 Respaldo</button><button data-do="restaurar">📂 Restaurar</button></div><input type="file" id="file" accept=".json" hidden></div>${records.filter(r=>!eliminado(r)).slice(0,100).map(recordCard).join('')}`},
+  registros(){return `<div class="card"><h2>🗂️ Registros (${records.filter(r=>!eliminado(r)).length})</h2><div class="acts"><button data-do="csv">📥 Excel</button><button data-do="json">💾 Respaldo</button><button data-do="restaurar">📂 Restaurar</button></div><input type="file" id="file" accept=".json" hidden></div>${records.filter(r=>!eliminado(r)).slice(0,100).map(recordCard).join('')}`},
   corregir(){const r=records.find(x=>x.id===arg);if(!r)return inicio();
     return form(r.moduloId,r.data,`<label>Acción</label><select id="accion"><option>CORREGIR</option><option>ANULAR</option></select><label>Motivo *</label><input id="motivo" required><label>Firma / iniciales *</label><input id="firma" value="${esc(ses.nombre)}" readonly>`)},
   cierre(){const hoy=records.filter(r=>r.fecha===fecha&&r.estado!=='ANULADO'&&r.moduloId!=='cierre'), ev=events().filter(e=>e.f===fecha), sum=(t,k,fil=()=>1)=>ev.filter(e=>e.t===t&&fil(e.d)).reduce((a,e)=>a+n(e.d[k]),0);
@@ -386,11 +395,10 @@ document.addEventListener('click',e=>{
   const a=e.target.closest('[data-anular]');
   if(a){const motivo=prompt('Motivo de la anulación:'),firma=motivo&&ses.nombre;if(!firma)return;const r=records.find(x=>x.id===a.dataset.anular);r.estado='ANULADO';r.correcciones.push({fechaHora:new Date().toISOString(),accion:'ANULAR',motivo,firma,datosAnteriores:{...r.data}});persist();sync();return render()}
   const d=e.target.closest('[data-do]')?.dataset.do;
-  if(d==='csv')exportCSV();
+  if(d==='csv'){const h=hojasModulos(records);if(h.length)guardar(xlsx(h),`Registros_NICCHITTA_${fecha}.xlsx`);else toast('No hay registros')}
   if(d==='bajas'){verBajas=!verBajas;render()}
   const del=e.target.closest('[data-eliminar]');if(del)eliminarCerda(del.dataset.eliminar);
   if(d==='xlsx'){guardar(xlsx(reporte().hojas),`Estadistica_NICCHITTA_${mes}.xlsx`);toast('📥 Excel descargado')}
-  if(d==='enviar')enviar();
   if(d==='json')download(JSON.stringify(records),'Respaldo_Porcino_'+fecha+'.json','application/json');
   if(d==='restaurar')$('#file').click();
   if(d==='borrarFirma'){const c=$('#sig');c.getContext('2d').clearRect(0,0,c.width,c.height);ink=false}
@@ -423,15 +431,6 @@ function signature(){
   c.onpointerup=c.onpointercancel=()=>on=false;
 }
 function download(text,name,type){const u=URL.createObjectURL(new Blob([text],{type})),a=document.createElement('a');a.href=u;a.download=name;document.body.appendChild(a);a.click();a.remove();setTimeout(()=>URL.revokeObjectURL(u),2000)}
-function exportCSV(){
-  const cols=new Map();Object.values(FORMS).forEach(f=>f[2].forEach(x=>{if(!cols.has(x.id))cols.set(x.id,x.label)}));
-  records.forEach(r=>Object.keys(r.data).forEach(k=>{if(k!=='firmaImg'&&!cols.has(k))cols.set(k,k)}));
-  const cell=v=>{let s=String(v??'').replace(/"/g,'""');if(/^[=+\-@]/.test(s)&&!/^-?\d+([.,]\d+)?$/.test(s))s="'"+s;return `"${s}"`};
-  const rows=[['ID','Granja','Responsable','Fecha','Semana','Módulo','Estado',...cols.values(),'Correcciones']];
-  records.forEach(r=>rows.push([r.id,r.granja,r.responsable,r.fecha,r.semanaIso,title(r),r.estado,...[...cols.keys()].map(k=>/^-?\d+\.\d+$/.test(r.data[k])?r.data[k].replace('.',','):r.data[k]),r.correcciones.map(c=>`${c.accion}: ${c.motivo} (${c.firma})`).join(' | ')]));
-  download('\uFEFF'+rows.map(x=>x.map(cell).join(';')).join('\n'),'Libro_Porcino_'+fecha+'.csv','text/csv');
-}
-
 /* ---------- Nube (Firebase por REST) ---------- */
 const stamp=r=>r.correcciones.length+r.estado;
 const pending=()=>{const s=read(SKEY,{});return records.filter(r=>s[r.id]!==stamp(r))};
