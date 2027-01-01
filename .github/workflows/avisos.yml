@@ -1,0 +1,27 @@
+name: Avisos de la granja
+on:
+  schedule:
+    - cron: '55 10 * * *'   # 6:55 a. m. en Venezuela
+  workflow_dispatch:
+permissions:
+  contents: read
+  actions: write
+jobs:
+  avisar:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with:
+          node-version: 20
+      - run: npm install --no-save web-push@3.6.7
+      - run: node avisos.js
+        env:
+          AVISOS_CORREO: ${{ secrets.AVISOS_CORREO }}
+          AVISOS_CLAVE: ${{ secrets.AVISOS_CLAVE }}
+          PRUEBA: ${{ github.event_name == 'workflow_dispatch' && '1' || '' }}
+      - name: Mantener activo el horario
+        if: always()
+        run: gh api -X PUT repos/${{ github.repository }}/actions/workflows/avisos.yml/enable
+        env:
+          GH_TOKEN: ${{ github.token }}
