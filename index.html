@@ -401,7 +401,9 @@ const hoyISO=()=>iso(new Date());
 const viernes=f=>addDays(f,(5-new Date(f+'T12:00').getDay()+7)%7);
 const destetePrevisto=parto=>viernes(addDays(parto,28));
 const LECHON=[
-  {c:'q',dia:0,txt:'Quinocoli 5 %: 0,1 mL en el músculo del cuello',tipo:'Antibiótico',producto:'Quinocoli inyectable 5 %',dosis:'0,1 mL (5 mg) intramuscular, jeringa de insulina'},
+  {c:'q',dia:0,txt:'Quinocoli 5 % (dosis 1 de 3): 0,1 mL en el músculo del cuello',tipo:'Antibiótico',producto:'Quinocoli inyectable 5 %',dosis:'0,1 mL (5 mg) intramuscular, dosis 1 de 3'},
+  {c:'q2',dia:1,tras:'q',txt:'Quinocoli 5 % (dosis 2 de 3): 0,1 mL en el músculo del cuello',tipo:'Antibiótico',producto:'Quinocoli inyectable 5 %',dosis:'0,1 mL (5 mg) intramuscular, dosis 2 de 3'},
+  {c:'q3',dia:2,tras:'q2',txt:'Quinocoli 5 % (dosis 3 de 3): 0,1 mL en el músculo del cuello',tipo:'Antibiótico',producto:'Quinocoli inyectable 5 %',dosis:'0,1 mL (5 mg) intramuscular, dosis 3 de 3'},
   {c:'fe',dia:4,txt:'Hierro a los lechones',tipo:'Hierro / Suplemento',producto:'Hierro'},
   {c:'mc',dia:7,txt:'Vacuna micoplasma + circovirus',tipo:'Vacunación',producto:'Micoplasma + circovirus'},
   {c:'rf',dia:21,txt:'Refuerzo micoplasma + circovirus',tipo:'Vacunación',producto:'Refuerzo micoplasma + circovirus'}];
@@ -422,9 +424,9 @@ function bodega(){
 }
 /* Cada tarea: k (clave única), tipo, txt, f (fecha de la tarea), desde (cuándo empieza a avisar) */
 function tasks(){
-  const{S,L}=build(), ev=events(), hoy=hoyISO(), out=[], hechas=new Set(), movidas={}, A=ajustes();
-  for(const{t,d}of ev){
-    if(d.tarea&&t!=='hecho')hechas.add(d.tarea);
+  const{S,L}=build(), ev=events(), hoy=hoyISO(), out=[], hechas=new Set(), movidas={}, A=ajustes(), aplicadas={};
+  for(const{t,d,f}of ev){
+    if(d.tarea&&t!=='hecho'){hechas.add(d.tarea);aplicadas[d.tarea]=f}
     if(t==='hecho'){if(d.accion==='Pospuesta')movidas[d.tarea]=d.nueva;else hechas.add(d.tarea)}
   }
   const add=o=>{if(hechas.has(o.k))return;if(movidas[o.k]){o.f=movidas[o.k];o.desde=o.f;o.movida=true}out.push(o)};
@@ -439,7 +441,13 @@ function tasks(){
     if((c.estado==='Gestante'||c.estado==='Servida')&&c.servicio)add({k:`parto:${c.id}:${c.servicio}`,tipo:'parto',form:'parto',id:c.id,quien,txt:'Parto esperado',f:addDays(c.servicio,114),desde:addDays(c.servicio,107)});
     if(c.estado==='Lactante'){const f=destetePrevisto(c.parto);add({k:`des:${c.id}:${c.parto}`,tipo:'destete',form:'destete',id:c.id,quien,txt:'Destetar',f,desde:addDays(f,-1)})}
     if(c.parto&&days(c.parto,hoy)<=45&&(c.estado==='Lactante'||c.estado==='Vacía'))for(const v of LECHON){
-      const f=addDays(c.parto,v.dia);
+      let f=addDays(c.parto,v.dia);
+      if(v.tras){
+        /* cada dosis sale solo tras la anterior y nunca el mismo día, para no aplicar dos juntas */
+        const antes=aplicadas[`${v.tras}:${c.id}:${c.parto}`];
+        if(!antes||addDays(c.parto,2)<'2027-01-01')continue;
+        if(addDays(antes,1)>f)f=addDays(antes,1);
+      }
       if(c.estado==='Vacía'&&c.destete&&f>c.destete)continue;
       add({k:`${v.c}:${c.id}:${c.parto}`,tipo:'lechon',v:v.c,id:c.id,quien,txt:v.txt,f,desde:f});
     }
