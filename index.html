@@ -64,6 +64,9 @@ let records=read(KEY,[]).map(norm), head=read(HKEY,{}), view='inicio', arg=null,
 const $=s=>document.querySelector(s);
 let ses=read(UKEY,null), members=null;
 const dentro=()=>!!(ses&&ses.aprobado);
+/* Dueño de la granja: el único que puede nombrar o quitar administradores (las reglas de Firebase lo exigen) */
+const DUENO='NQgPpjGCKmWeXTZMJQGBtwy424P2';
+const esDueno=()=>!!ses&&ses.uid===DUENO;
 function setSes(v){ses=v;v?localStorage.setItem(UKEY,JSON.stringify(v)):localStorage.removeItem(UKEY);identify()}
 function identify(){if(ses){head.responsable=ses.nombre;head.granja=head.granja||'Granja NICCHITTA'}}
 identify();
@@ -479,7 +482,7 @@ const VIEWS={
     return `<div class="card"><h2>✅ Cierre del ${fmt(fecha)}</h2>${row('Registros del día',hoy.length)}${row('Nacidos vivos',sum('parto','vivos'))}${row('Nacidos muertos',sum('parto','muertos'))}${row('Muertes / bajas',sum('muerte','cantidad')+sum('lote','bajas'))}${row('Destetados',sum('destete','destetados'))}${row('Reparto de alimento (kg)',sum('alimentacion','alimentoKg',d=>d.movimiento==='Consumo / Reparto Diario'))}${row('Alimento en lotes (kg)',sum('lote','alimentoKg'))}</div>
     <form class="card" id="cerrar"><label>Estado</label><select id="c_estado"><option>Validado por Supervisor</option><option>Transcrito a Plataforma</option><option>Pendiente de Revisión</option></select><label>Supervisor *</label><input id="c_sup" required><label>Observaciones</label><textarea id="c_obs"></textarea><label>Firma con el dedo *</label><canvas id="sig"></canvas><div class="acts"><button type="button" data-do="borrarFirma">Limpiar firma</button></div><p><button class="ok">🔏 Cerrar jornada</button></p></form>`},
   nube(){const p=pending().length;
-    const users=ses.admin&&members?`<div class="card"><h2>👥 Personas registradas</h2>${Object.entries(members.usuarios).map(([id,u])=>{const ok=members.miembros[id]===true;return `<div class="row"><span><b>${esc(u.nombre)}</b><br><small>${esc(u.correo)}</small></span><span>${id===ses.uid?'Tú (administrador)':`<button data-miembro="${esc(id)}" data-ok="${ok?'':'1'}">${ok?'Quitar acceso':'✅ Aprobar'}</button>`}</span></div>`}).join('')}</div>`:'';
+    const users=ses.admin&&members?tarjetaPersonas():'';
     return `<div class="card"><h2>👤 ${esc(ses.nombre)}</h2>${row('Correo',ses.correo)}${row('Internet',navigator.onLine?'Conectado':'Sin señal')}${row('Registros por subir',p)}${row('Nube',syncMsg||'Activa')}
     <div class="acts"><button data-do="sync">🔄 Sincronizar ahora</button>${ses.admin?'<button data-do="personas">👥 Actualizar personas</button>':''}<button data-do="salir">Cerrar sesión</button></div></div>${users}`}
 };
@@ -579,6 +582,7 @@ document.addEventListener('click',e=>{
   if(d==='revisar')sync(true);
   if(d==='personas')personas(true);
   const m=e.target.closest('[data-miembro]');if(m)aprobar(m.dataset.miembro,!!m.dataset.ok);
+  const ad=e.target.closest('[data-admin]');if(ad)administrador(ad.dataset.admin,!!ad.dataset.ok);
 });
 document.addEventListener('input',e=>{
   const h=e.target.dataset.head;if(h){head[h]=e.target.value.trim();localStorage.setItem(HKEY,JSON.stringify(head))}
@@ -642,10 +646,35 @@ async function recuperar(){
   const email=$('#n_mail').value.trim();if(!email)return alert('Escribe tu correo arriba y vuelve a tocar el botón.');
   try{await auth('sendOobCode',{requestType:'PASSWORD_RESET',email});alert('Te enviamos un correo para cambiar la contraseña (revisa también spam).')}catch(e){alert(msg(e))}
 }
+function tarjetaPersonas(){
+  const filas=Object.entries(members.usuarios).map(([id,u])=>{
+    const ok=members.miembros[id]===true, jefe=id===DUENO, adm=jefe||members.admins?.[id]===true;
+    const rol=jefe?'👑 Dueño':adm?'⭐ Administrador':ok?'Trabajador':'⏳ Sin acceso';
+    let b='';
+    if(!jefe&&id!==ses.uid){
+      if(!adm)b+=`<button data-miembro="${esc(id)}" data-ok="${ok?'':'1'}">${ok?'Quitar acceso':'✅ Aprobar'}</button>`;
+      if(esDueno()&&members.admins&&(ok||adm))b+=`<button data-admin="${esc(id)}" data-ok="${adm?'':'1'}">${adm?'Quitar administrador':'⭐ Hacer administrador'}</button>`;
+    }
+    return `<div class="row" style="flex-wrap:wrap"><span style="text-align:left"><b>${esc(u.nombre)}</b>${id===ses.uid?' (tú)':''}<br><small>${esc(u.correo)}</small><br><small>${rol}</small></span>${b?`<span class="acts">${b}</span>`:''}</div>`;
+  }).join('');
+  const aviso=members.admins?'':'<p><small>⚠️ Faltan las reglas nuevas en Firebase para manejar administradores.</small></p>';
+  return `<div class="card"><h2>👥 Personas registradas</h2>${aviso}${filas}</div>`;
+}
 async function personas(manual){
   if(!dentro()||!ses.admin||!navigator.onLine)return;
-  try{const t=await idToken();const [u,m]=await Promise.all([api(db('usuarios',t)),api(db('miembros',t))]);members={usuarios:u||{},miembros:m||{}};if(view==='nube')render()}
+  try{const t=await idToken();const [u,m,a]=await Promise.all([api(db('usuarios',t)),api(db('miembros',t)),api(db('admins',t)).then(x=>x||{},()=>null)]);members={usuarios:u||{},miembros:m||{},admins:a};if(view==='nube')render()}
   catch(e){if(manual)alert(msg(e))}
+}
+async function administrador(uid,ok){
+  if(!esDueno()||uid===DUENO)return;
+  const nombre=members?.usuarios[uid]?.nombre||'esta persona';
+  if(!confirm(ok?`¿Hacer administrador a ${nombre}?\n\nPodrá aprobar o quitar trabajadores y eliminar cerdas.`:`¿Quitar administrador a ${nombre}?\n\nSeguirá como trabajador.`))return;
+  try{const t=await idToken();
+    /* queda como miembro para no perder el acceso al quitarle el cargo */
+    await api(db('miembros/'+uid,t),{method:'PUT',body:'true'});
+    await api(db('admins/'+uid,t),ok?{method:'PUT',body:'true'}:{method:'DELETE'});
+    toast(ok?'⭐ Ya es administrador':'Ya no es administrador');await personas(true)}
+  catch(e){alert(msg(e))}
 }
 async function aprobar(uid,ok){
   try{const t=await idToken();await api(db('miembros/'+uid,t),{method:'PUT',body:JSON.stringify(ok)});toast(ok?'✅ Persona aprobada':'Acceso retirado');await personas(true)}
