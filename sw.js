@@ -1,4 +1,4 @@
-const CACHE = 'porcino-v2';
+const CACHE = 'porcino-v3';
 const FILES = ['./', 'index.html'];
 self.addEventListener('install', e => {
   e.waitUntil(caches.open(CACHE).then(c => c.addAll(FILES)).then(() => self.skipWaiting()));
@@ -17,6 +17,10 @@ self.addEventListener('fetch', e => {
   );
 });
 
+self.addEventListener('push', e => {
+  let d = {}; try { d = e.data.json(); } catch {}
+  e.waitUntil(self.registration.showNotification(d.titulo || '🐷 Avisos de la granja', { body: d.cuerpo || 'Abre la app para ver las tareas.', icon: 'icon-192.png', badge: 'icon-192.png', tag: 'granja', renotify: true }));
+});
 self.addEventListener('notificationclick', e => {
   e.notification.close();
   e.waitUntil(clients.matchAll({ type: 'window' }).then(l => l.length ? l[0].focus() : clients.openWindow('./')));

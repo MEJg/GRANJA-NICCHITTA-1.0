@@ -90,7 +90,7 @@ const num=(id,label,o)=>F(id,label,'number',o);
 const sel=(id,label,options)=>F(id,label,'select',{options});
 const FORMS={
  cerda:['Registrar cerda','➕',[F('idCerda','Número de cerda','text',{required:1}),F('ubicacion','Nave / Jaula'),F('nacimiento','Fecha de nacimiento','date'),F('arete','Número de arete'),F('raza','Raza'),num('paridad','Partos anteriores'),num('tetas','Cantidad de tetas'),F('rfid','Chip RFID'),F('idNacional','ID nacional'),F('padre','Padre'),F('madre','Madre'),obs]],
- servicio:['Servicio / Monta','❤️',[cerda,sel('tipo','Tipo',['Inseminación artificial','Monta natural']),F('macho','Verraco / Lote de semen'),F('razaMacho','Raza del verraco'),F('dosis','Dosis N°'),F('inseminador','Inseminador'),F('camada','Código de camada'),num('grasa','Grasa dorsal (mm)'),sel('condicion','Condición corporal',['3 - Ideal','1 - Muy flaca','2 - Flaca','4 - Gorda','5 - Muy gorda']),obs]],
+ servicio:['Servicio / Monta','❤️',[cerda,sel('tipo','Tipo',['Inseminación artificial','Monta natural']),F('macho','Verraco / Lote de semen','verraco'),F('razaMacho','Raza del verraco'),F('dosis','Dosis N°'),F('inseminador','Inseminador'),F('camada','Código de camada'),num('grasa','Grasa dorsal (mm)'),sel('condicion','Condición corporal',['3 - Ideal','1 - Muy flaca','2 - Flaca','4 - Gorda','5 - Muy gorda']),obs]],
  diagnostico:['Diagnóstico de preñez','🩺',[cerda,sel('resultado','Resultado',['Positivo (preñada)','Negativo (repite celo)','Aborto']),obs]],
  parto:['Parto','🍼',[cerda,num('vivos','Nacidos vivos',{required:1}),num('muertos','Nacidos muertos'),num('momias','Momias'),num('peso','Peso promedio (kg)'),num('grasa','Grasa dorsal (mm)'),sel('problema','Incidencia',['Sin problemas','Parto asistido','Parto lento','Otro']),obs]],
  adopcion:['Adopción de lechones','🤝',[F('idCerda','Cerda que entrega','cerda',{required:1}),F('receptora','Cerda que recibe','cerda',{required:1}),num('cantidad','Cantidad de lechones',{required:1}),obs]],
@@ -105,7 +105,9 @@ const FORMS={
  incidencia:['Incidencias','🔧',[F('area','Área','text',{required:1}),sel('prioridad','Prioridad',['Normal','Urgente']),F('observaciones','Problema','textarea',{required:1})]],
  alimentacion:['Alimentación','🌾',[F('destino','Nave / Silo / Lote','text',{required:1}),sel('tipoAlimento','Tipo de alimento',['Gestación','Lactancia','Pre-iniciador','Iniciador','Crecimiento','Engorde','Núcleo']),sel('movimiento','Movimiento',['Consumo / Reparto Diario','Ingreso a Bodega/Silo','Devolución / Merma']),num('alimentoKg','Cantidad (kg)',{required:1}),obs]],
  pesaje:['Pesaje','⚖️',[F('lote','Lote','lote'),F('idCerda','o Cerda','cerda'),num('animales','Animales pesados'),num('peso','Peso promedio (kg)',{required:1}),obs]],
- semen:['Colecta de semen','🧪',[F('macho','Verraco','text',{required:1}),num('volumen','Volumen (ml)'),num('dosis','Dosis obtenidas'),num('motilidad','Motilidad (%)'),obs]],
+ semen:['Recolección de semen','🧪',[F('macho','Verraco','verraco',{required:1}),num('volumen','Volumen (ml)'),num('concentracion','Concentración (millones/ml, opcional)'),num('motilidad','Motilidad (%)',{required:1}),num('anormales','Espermatozoides anormales (%)',{required:1}),num('dosis','Dosis obtenidas'),obs]],
+ verraco:['Verraco','🐗',[F('macho','Nombre o número del verraco','text',{required:1}),F('raza','Raza'),F('nacimiento','Fecha de nacimiento','date'),obs]],
+ progsemen:['Programar recolección','📅',[F('macho','Verraco','verraco',{required:1}),F('fechaColecta','Fecha que eligió el veterinario','date',{required:1}),F('veterinario','Veterinario'),obs]],
  ambiente:['Ambiente y bioseguridad','🌡️',[F('area','Nave / Área','text',{required:1}),num('tempMin','Temperatura mínima (°C)'),num('tempMax','Temperatura máxima (°C)'),num('humedad','Humedad (%)'),sel('bioseguridad','Desinfección',['Cumple','Requiere recambio','Incumplimiento']),sel('ventilacion','Ventilación / Agua',['Normal','Ajuste realizado','Falla']),obs]]
 };
 const OLD={gestacion:'Gestación',maternidad:'Maternidad',destete:'Destete / Transición',iniciador:'Iniciador',engorde:'Engorde',cierre:'Cierre diario'};
@@ -143,7 +145,7 @@ function build(){
     if(t==='cerda')c.info={...c.info,...d};
     if(t==='observacion'&&c&&d.tipo==='Celo detectado'&&c.estado==='Vacía')c.monta=f;
     if(t==='servicio'){c.monta=null;if(c.destete)c.ds.push(days(c.destete,f));c.destete=null;if(c.estado!=='Servida'||!c.servicio)c.servicio=f;c.estado='Servida'}
-    if(t==='diagnostico'){c.estado=d.resultado.startsWith('Positivo')?'Gestante':'Vacía';c.monta=c.estado==='Gestante'?null:d.resultado==='Aborto'||!c.servicio?f:addDays(c.servicio,21)}
+    if(t==='diagnostico'){c.estado=d.resultado.startsWith('Positivo')?'Gestante':'Vacía';c.monta=null;if(c.estado==='Vacía'){let m=d.resultado==='Aborto'||!c.servicio?f:addDays(c.servicio,21);while(m<f)m=addDays(m,21);c.monta=String(d.tarea||'').startsWith('celo:')?f:m}}
     if(t==='parto'){if(c.servicio)c.gest.push(days(c.servicio,f));c.partos.push(f);c.parto=f;c.lechones=n(d.vivos);c.estado='Lactante'}
     if(t==='adopcion'){c.lechones-=n(d.cantidad);const r=sow(d.receptora);if(r)r.lechones+=n(d.cantidad)}
     if(t==='destete'){c.destetados.push(n(d.destetados));c.destete=f;c.monta=addDays(f,5);c.lechones=0;c.estado='Vacía';if(l){l.n+=n(d.destetados);l.desde=l.desde||f;if(d.peso)l.peso=d.peso}}
@@ -160,17 +162,6 @@ function build(){
   }
   return{S,L};
 }
-function tasks(S){
-  const out=[];
-  for(const c of S.values()){
-    if(c.estado==='Vacía'&&c.monta&&days(fecha,c.monta)<=2)out.push([c,'servicio','Monta / servicio',c.monta]);
-    if(c.estado==='Servida'&&days(c.servicio,fecha)>=21)out.push([c,'diagnostico','Revisar preñez',addDays(c.servicio,21)]);
-    if((c.estado==='Gestante'||c.estado==='Servida')&&c.servicio&&days(fecha,addDays(c.servicio,114))<=7)out.push([c,'parto','Parto esperado',addDays(c.servicio,114)]);
-    if(c.estado==='Lactante'&&days(c.parto,fecha)>=21)out.push([c,'destete','Destetar',addDays(c.parto,21)]);
-  }
-  return out.sort((a,b)=>a[3].localeCompare(b[3]));
-}
-
 /* ---------- Estadística mensual ---------- */
 let mes=fecha.slice(0,7);
 function reporte(){
@@ -193,18 +184,19 @@ function reporte(){
 function hojasModulos(lista){
   const grupos=new Map();
   lista.filter(r=>!eliminado(r)&&r.moduloId!=='eliminado').sort((a,b)=>(a.fecha+a.timestamp).localeCompare(b.fecha+b.timestamp)).forEach(r=>{
-    const nombre=(FORMS[r.moduloId]?title({...r,moduloLabel:FORMS[r.moduloId][0]}):OLD[r.moduloId]||r.moduloId).replace(/[\\\/?*\[\]:]/g,'-').replace(/[^\p{L}\p{N} ()\-]/gu,'').trim().slice(0,31);
+    const nombre=(FORMS[r.moduloId]?title({...r,moduloLabel:FORMS[r.moduloId][0]}):OLD[r.moduloId]||r.moduloLabel||r.moduloId).replace(/[\\\/?*\[\]:]/g,'-').replace(/[^\p{L}\p{N} ()\-]/gu,'').trim().slice(0,31);
     if(!grupos.has(nombre))grupos.set(nombre,[]);grupos.get(nombre).push(r)});
   return[...grupos].map(([nombre,rs])=>{
-    const def=(FORMS[rs[0].moduloId]||[])[2]||[], claves=[...new Set([...def.map(f=>f.id),...rs.flatMap(r=>Object.keys(r.data))])].filter(k=>k!=='firmaImg'&&rs.some(r=>r.data[k]!==undefined));
+    const def=(FORMS[rs[0].moduloId]||[])[2]||[], claves=[...new Set([...def.map(f=>f.id),...rs.flatMap(r=>Object.keys(r.data))])].filter(k=>k!=='firmaImg'&&k!=='tarea'&&rs.some(r=>r.data[k]!==undefined));
     const valor=(r,k)=>{const v=r.data[k]??'';if((def.find(f=>f.id===k)||{}).type==='number'&&v!=='')return Number(v);return(def.find(f=>f.id===k)||{}).type==='date'?fmt(v):v};
     return{nombre,tabla:true,filas:[['Fecha',...claves.map(k=>(def.find(f=>f.id===k)||{}).label||k),'Responsable','Estado'],...rs.map(r=>[fmt(r.fecha),...claves.map(k=>valor(r,k)),r.responsable,r.estado])]};
   });
 }
 /* ---------- Informes por día, semana o mes (PDF y Excel) ---------- */
 const INF={periodo:'mes',dia:fecha,tema:'todo',lote:'',detalle:true};
-const TEMAS={todo:'Resumen completo',muerte:'Muertes y bajas',comida:'Alimentación (comida)',sanidad:'Medicamentos',parto:'Partos',servicio:'Servicios / montas',diagnostico:'Diagnósticos de preñez',destete:'Destetes',venta:'Ventas'};
+const TEMAS={todo:'Resumen completo',muerte:'Muertes y bajas',comida:'Alimentación (comida)',sanidad:'Medicamentos',parto:'Partos',servicio:'Servicios / montas',diagnostico:'Diagnósticos de preñez',destete:'Destetes',venta:'Ventas',semen:'Recolección de semen'};
 function rango(){
+  if(INF.periodo==='todo')return{a:'0000-00-00',b:'9999-99-99',texto:'Todo el historial',id:'todo'};
   if(INF.periodo==='mes'){const[y,m]=mes.split('-').map(Number);return{a:mes+'-01',b:iso(new Date(y,m,0,12)),texto:'Mes '+mes.split('-').reverse().join('/'),id:mes}}
   if(INF.periodo==='dia')return{a:INF.dia,b:INF.dia,texto:'Día '+fmt(INF.dia),id:INF.dia};
   const a=addDays(INF.dia,-((new Date(INF.dia+'T12:00').getDay()+6)%7)),b=addDays(a,6),w=week(a);
@@ -240,6 +232,7 @@ function informe(){
     servicio(){const l=de('servicio');return{resumen:[['Servicios / montas',l.length]],tablas:[tabla('servicio',l)]}},
     diagnostico(){const l=de('diagnostico');return{resumen:[['Diagnósticos',l.length],...grupos(l,e=>e.d.resultado,()=>1,'Resultado')],tablas:[tabla('diagnostico',l)]}},
     destete(){const l=de('destete');return{resumen:[['Destetes',l.length],['Lechones destetados',suma(l,'destetados')]],tablas:[tabla('destete',l)]}},
+    semen(){const l=de('semen');return{resumen:[['Recolecciones',l.length],['Aptas',l.filter(e=>apto(e.d)===true).length],['No aptas',l.filter(e=>apto(e.d)===false).length],['Dosis obtenidas',suma(l,'dosis')]],tablas:[tabla('semen',l)]}},
     venta(){const l=de('venta');return{resumen:[['Animales vendidos',suma(l,'cantidad')],['Kilos vendidos',suma(l,'peso')]],tablas:[tabla('venta',l)]}}
   };
   const claves=INF.tema==='todo'?Object.keys(seccion):[INF.tema];
@@ -249,6 +242,8 @@ function informe(){
 function informeExcel(){
   const I=informe(), hojas=[{nombre:'Resumen',filas:[[head.granja||'Granja NICCHITTA'],['Informe',I.titulo],['Periodo',I.periodo],['Generado por',head.responsable||''],...I.secciones.flatMap(s=>[[s.titulo],...s.resumen])]}];
   I.secciones.forEach(s=>s.tablas.forEach((t,i)=>hojas.push({nombre:(s.titulo.replace(/[\\\/?*\[\]:]/g,'-').slice(0,27)+(i?' '+(i+1):'')),tabla:true,filas:[t.cab,...t.filas]})));
+  /* resumen completo sin filtro de lote: el detalle incluye todos los registros del periodo */
+  if(INF.tema==='todo'&&!INF.lote.trim()&&INF.detalle){const R=rango();return xlsx([hojas[0],...hojasModulos(records.filter(r=>r.fecha>=R.a&&r.fecha<=R.b))])}
   return xlsx(hojas);
 }
 function informePdf(){
@@ -313,8 +308,8 @@ async function compartirPdf(){
 function vistaInformes(){
   const I=informe(), R=rango(), sel=(id,o,v)=>`<select id="${id}">${Object.entries(o).map(([k,t])=>`<option value="${k}" ${k===v?'selected':''}>${t}</option>`).join('')}</select>`;
   return `<div class="card"><h2>📊 Informes</h2>
-    <label>Periodo</label>${sel('i_periodo',{dia:'Un día',semana:'Una semana',mes:'Un mes'},INF.periodo)}
-    ${INF.periodo==='mes'?`<label>Mes</label><input type="month" id="mes" value="${mes}">`:`<label>${INF.periodo==='dia'?'Día':'Cualquier día de la semana'}</label><input type="date" id="i_dia" value="${INF.dia}">`}
+    <label>Periodo</label>${sel('i_periodo',{dia:'Un día',semana:'Una semana',mes:'Un mes',todo:'Todo el historial'},INF.periodo)}
+    ${INF.periodo==='todo'?'':INF.periodo==='mes'?`<label>Mes</label><input type="month" id="mes" value="${mes}">`:`<label>${INF.periodo==='dia'?'Día':'Cualquier día de la semana'}</label><input type="date" id="i_dia" value="${INF.dia}">`}
     <label>¿Qué quieres enviar?</label>${sel('i_tema',TEMAS,INF.tema)}
     <label>Lote (opcional, vacío = todos)</label><input id="i_lote" value="${esc(INF.lote)}" autocomplete="off">
     <label style="display:flex;gap:8px;align-items:center"><input type="checkbox" id="i_detalle" style="width:22px;min-height:22px" ${INF.detalle?'checked':''}> Incluir el detalle (cada registro)</label>
@@ -386,9 +381,9 @@ function calendario(titulo,f,texto='📅 Al calendario'){
 }
 async function avisar(){
   if(!dentro()||!('Notification' in window)||Notification.permission!=='granted')return;
-  const real=iso(new Date()), lista=tasks(build().S).filter(t=>(t[1]==='parto'||t[1]==='servicio')&&days(real,t[3])<=1);
+  const lista=pendientes();
   if(!lista.length)return;
-  const cuerpo=lista.slice(0,8).map(([c,,txt,f])=>`Cerda ${c.id}: ${txt} ${fmt(f)}`).join('\n'), marca=real+cuerpo;
+  const cuerpo=lista.slice(0,8).map(t=>`${t.quien}: ${t.txt} - ${cuando(t.f)}`).join('\n'), marca=hoyISO()+cuerpo;
   if(localStorage.getItem('porcino_aviso')===marca)return;
   try{const reg=await navigator.serviceWorker.ready;await reg.showNotification('🐷 Avisos de la granja',{body:cuerpo,icon:'data:image/png;base64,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',tag:'granja'});localStorage.setItem('porcino_aviso',marca)}catch{}
 }
@@ -396,7 +391,233 @@ async function activarAvisos(){
   if(!('Notification' in window))return alert('Este navegador no permite notificaciones.');
   const p=await Notification.requestPermission();
   if(p!=='granted')return alert('Las notificaciones están bloqueadas. Actívalas en los ajustes del teléfono para esta app.');
-  toast('🔔 Notificaciones activadas');localStorage.removeItem('porcino_aviso');avisar();render();
+  if(!navigator.onLine)return alert('Se necesita internet para activar los avisos.');
+  try{await suscribir();toast('🔔 Avisos activados')}catch(e){alert('No se pudo activar: '+msg(e))}
+  localStorage.removeItem('porcino_aviso');avisar();render();
+}
+
+/* ---------- Calendario de tareas y avisos ---------- */
+const hoyISO=()=>iso(new Date());
+const viernes=f=>addDays(f,(5-new Date(f+'T12:00').getDay()+7)%7);
+const destetePrevisto=parto=>viernes(addDays(parto,28));
+const LECHON=[
+  {c:'q',dia:0,txt:'Quinocoli 5 %: 0,1 mL en el músculo del cuello',tipo:'Antibiótico',producto:'Quinocoli inyectable 5 %',dosis:'0,1 mL (5 mg) intramuscular, jeringa de insulina'},
+  {c:'fe',dia:4,txt:'Hierro a los lechones',tipo:'Hierro / Suplemento',producto:'Hierro'},
+  {c:'mc',dia:7,txt:'Vacuna micoplasma + circovirus',tipo:'Vacunación',producto:'Micoplasma + circovirus'},
+  {c:'rf',dia:21,txt:'Refuerzo micoplasma + circovirus',tipo:'Vacunación',producto:'Refuerzo micoplasma + circovirus'}];
+const ajustes=()=>events().filter(e=>e.t==='ajuste').reduce((o,e)=>({...o,[e.d.nombre]:n(e.d.valor)}),{mortCamada:10,mortLote:3});
+const apto=d=>d.motilidad===undefined||d.anormales===undefined?null:n(d.motilidad)>=70&&n(d.anormales)<20;
+function bodega(){
+  const B=new Map(), A=ajustes(), desde=addDays(hoyISO(),-14);
+  for(const{t,d,f}of events()){
+    if(t!=='alimentacion')continue;
+    const k=d.tipoAlimento||'Sin tipo';if(!B.has(k))B.set(k,{tipo:k,kg:0,uso:0,primero:null,ingreso:''});const x=B.get(k);
+    if(d.movimiento==='Ingreso a Bodega/Silo'){x.kg+=n(d.alimentoKg);x.ingreso=f}
+    else{x.kg-=n(d.alimentoKg);if(d.movimiento==='Consumo / Reparto Diario'&&f>desde){x.uso+=n(d.alimentoKg);if(!x.primero)x.primero=f}}
+  }
+  return[...B.values()].map(x=>{
+    const diario=x.uso?x.uso/Math.max(1,days(x.primero,hoyISO())+1):0, quedan=diario?Math.max(0,Math.floor(x.kg/diario)):null, min=A['min:'+x.tipo]||0;
+    return{...x,kg:redondo(x.kg),diario:redondo(diario),quedan,min,bajo:!!x.ingreso&&(x.kg<=0||(min?x.kg<min:quedan!==null&&quedan<=5))};
+  });
+}
+/* Cada tarea: k (clave única), tipo, txt, f (fecha de la tarea), desde (cuándo empieza a avisar) */
+function tasks(){
+  const{S,L}=build(), ev=events(), hoy=hoyISO(), out=[], hechas=new Set(), movidas={}, A=ajustes();
+  for(const{t,d}of ev){
+    if(d.tarea&&t!=='hecho')hechas.add(d.tarea);
+    if(t==='hecho'){if(d.accion==='Pospuesta')movidas[d.tarea]=d.nueva;else hechas.add(d.tarea)}
+  }
+  const add=o=>{if(hechas.has(o.k))return;if(movidas[o.k]){o.f=movidas[o.k];o.desde=o.f;o.movida=true}out.push(o)};
+  for(const c of S.values()){
+    if(c.estado==='Baja')continue;
+    const quien='Cerda '+c.id;
+    if(c.estado==='Vacía'&&c.monta)add({k:`mon:${c.id}:${c.monta}`,tipo:'monta',form:'servicio',id:c.id,quien,txt:'Monta / servicio',f:c.monta,desde:addDays(c.monta,-1)});
+    if(c.estado==='Servida'&&c.servicio){
+      add({k:`celo:${c.id}:${c.servicio}`,tipo:'celo',id:c.id,quien,txt:'Revisar si repite celo (día 21)',f:addDays(c.servicio,21),desde:addDays(c.servicio,21)});
+      add({k:`eco:${c.id}:${c.servicio}`,tipo:'eco',form:'diagnostico',id:c.id,quien,txt:'Confirmar preñez con ecografía (día 28)',f:addDays(c.servicio,28),desde:addDays(c.servicio,28)});
+    }
+    if((c.estado==='Gestante'||c.estado==='Servida')&&c.servicio)add({k:`parto:${c.id}:${c.servicio}`,tipo:'parto',form:'parto',id:c.id,quien,txt:'Parto esperado',f:addDays(c.servicio,114),desde:addDays(c.servicio,107)});
+    if(c.estado==='Lactante'){const f=destetePrevisto(c.parto);add({k:`des:${c.id}:${c.parto}`,tipo:'destete',form:'destete',id:c.id,quien,txt:'Destetar',f,desde:addDays(f,-1)})}
+    if(c.parto&&days(c.parto,hoy)<=45&&(c.estado==='Lactante'||c.estado==='Vacía'))for(const v of LECHON){
+      const f=addDays(c.parto,v.dia);
+      if(c.estado==='Vacía'&&c.destete&&f>c.destete)continue;
+      add({k:`${v.c}:${c.id}:${c.parto}`,tipo:'lechon',v:v.c,id:c.id,quien,txt:v.txt,f,desde:f});
+    }
+  }
+  /* verracos */
+  const V=verracos(), programadas=ev.filter(e=>e.t==='progsemen');
+  for(const p of programadas){
+    const f=p.d.fechaColecta, m=clave(p.d.macho);
+    if(!f||ev.some(e=>e.t==='semen'&&clave(e.d.macho)===m&&e.f>=addDays(f,-1)))continue;
+    add({k:`col:${m}:${f}`,tipo:'semen',form:'semen',id:p.d.macho,quien:'Verraco '+p.d.macho,txt:'Recolección de semen'+(p.d.veterinario?' con '+p.d.veterinario:''),f,desde:f});
+  }
+  for(const v of V){
+    if(!v.ultima||out.some(o=>o.tipo==='semen'&&clave(o.id)===clave(v.id)))continue;
+    const f=addDays(v.ultima.f,30);add({k:`ctl:${clave(v.id)}:${v.ultima.f}`,tipo:'semen',form:'semen',id:v.id,quien:'Verraco '+v.id,txt:'Control mensual de semen',f,desde:f});
+  }
+  /* alertas de mortalidad */
+  const semana=addDays(hoy,-6);
+  for(const c of S.values()){
+    if(c.estado!=='Lactante'||!c.partos.length)continue;
+    const m=ev.filter(e=>e.t==='muerte'&&e.d.que==='Lechón (lactancia)'&&clave(e.d.idCerda)===clave(c.id)&&e.f>=c.parto).reduce((a,e)=>a+n(e.d.cantidad),0);
+    const vivos=n([...ev].reverse().find(e=>e.t==='parto'&&clave(e.d.idCerda)===clave(c.id))?.d.vivos);
+    if(m&&vivos&&m*100/vivos>A.mortCamada)add({k:`mcam:${c.id}:${c.parto}:${m}`,tipo:'alerta',id:c.id,quien:'Cerda '+c.id,txt:`⚠️ Mortalidad alta: ${m} de ${vivos} lechones`,f:hoy,desde:hoy});
+  }
+  for(const l of L.values()){
+    const m=ev.filter(e=>e.f>=semana&&clave(e.d.lote)===clave(l.id)).reduce((a,e)=>a+(e.t==='muerte'&&e.d.que==='Animal de lote'?n(e.d.cantidad):e.t==='lote'?n(e.d.bajas):0),0);
+    if(m&&m*100/Math.max(1,l.n+m)>A.mortLote)add({k:`ml:${l.id}:${m}:${semana.slice(0,7)}`,tipo:'alerta',id:l.id,quien:'Lote '+l.id,txt:`⚠️ Mortalidad alta: ${m} en los últimos 7 días`,f:hoy,desde:hoy});
+  }
+  for(const x of bodega())if(x.bajo)add({k:`alim:${x.tipo}:${x.ingreso}`,tipo:'alerta',id:x.tipo,quien:'Bodega',txt:`⚠️ Queda poco alimento ${x.tipo}: ${Math.max(0,x.kg)} kg`,f:hoy,desde:hoy});
+  return out.sort((a,b)=>a.f.localeCompare(b.f));
+}
+const pendientes=()=>tasks().filter(t=>t.desde<=hoyISO());
+const cuando=f=>{const d=days(hoyISO(),f);return d===0?'hoy':d===1?'mañana':d>1?`faltan ${d} días (${fmt(f)})`:`atrasada desde ${fmt(f)}`};
+function marcarTarea(k,accion,nueva){
+  const t=tasks().find(x=>x.k===k);if(!t)return render();
+  const sow=['Cerda'].includes(t.quien.split(' ')[0])?{idCerda:t.id}:{};
+  if(accion==='aplicada'){
+    const v=LECHON.find(x=>x.c===t.v), c=build().S.get(clave(t.id));
+    if(!confirm(`¿Confirmas que se aplicó?\n\n${t.quien}: ${t.txt}`))return;
+    add('sanidad',FORMS.sanidad[0],{que:'Lechones (con la madre)',idCerda:t.id,tipo:v.tipo,producto:v.producto,...(v.dosis?{dosis:v.dosis}:{}),...(c&&c.lechones>0?{animalesTratados:String(c.lechones)}:{}),tarea:k});
+  }else if(accion==='repitio'){
+    if(!confirm(`¿${t.quien} repitió celo (no quedó preñada)?`))return;
+    add('diagnostico',FORMS.diagnostico[0],{idCerda:t.id,resultado:'Negativo (repite celo)',tarea:k});
+  }else if(accion==='hecha')add('hecho','Tarea cumplida',{...sow,accion:'Hecha',detalle:`${t.quien}: ${t.txt}`,tarea:k});
+  else add('hecho','Tarea pospuesta',{...sow,accion:'Pospuesta',nueva,detalle:`${t.quien}: ${t.txt}`,tarea:k});
+  toast(accion==='mover'?'📅 Fecha cambiada a '+fmt(nueva):'✅ Anotado');render();
+}
+function tarjetaTarea(t){
+  const b=(a,txt)=>`<button data-tarea="${esc(t.k)}" data-a="${a}">${txt}</button>`;
+  let acc='';
+  if(t.tipo==='lechon')acc=b('aplicada','✅ Aplicada');
+  else if(t.tipo==='celo')acc=b('hecha','✅ No repitió')+b('repitio','❤️ Repitió celo');
+  else if(t.tipo==='alerta')acc=b('hecha','✅ Revisada');
+  else acc=btn('f:'+t.form,t.id,'📝 Registrar');
+  if(t.tipo!=='parto'&&t.tipo!=='alerta')acc+=b('manana','⏭️ Mañana');
+  return `<div class="item" style="padding:10px;border-radius:10px"><b>${esc(t.quien)}</b> — ${esc(t.txt)}<br><small>${cuando(t.f)} • ${sem(t.f)}</small><div class="acts">${acc}</div>
+  ${t.tipo!=='parto'&&t.tipo!=='alerta'?`<label>Cambiar fecha</label><input type="date" data-mover="${esc(t.k)}" value="${t.f}">`:''}</div>`;
+}
+function vistaTareas(){
+  const todas=tasks(), hoy=hoyISO(), ya=todas.filter(t=>t.desde<=hoy), luego=todas.filter(t=>t.desde>hoy&&days(hoy,t.f)<=30);
+  const{S}=build(), partos=[...S.values()].filter(enCurso).map(c=>[c,addDays(c.servicio,114)]).sort((a,b)=>a[1].localeCompare(b[1]));
+  return `<div class="card"><h2>📋 Por hacer (${ya.length})</h2>${ya.map(tarjetaTarea).join('')||'<p>Nada pendiente por ahora.</p>'}</div>
+  <div class="card"><h2>🗓️ Próximos 30 días</h2>${luego.map(t=>row(`${t.quien}: ${t.txt}`,fmt(t.f))+calendario(t.txt+' '+t.quien,t.f)).join('')||'<p>Sin tareas programadas.</p>'}</div>
+  <div class="card"><h2>🍼 Próximos partos</h2>${partos.map(([c,f])=>row('Cerda '+c.id,`${fmt(f)} • ${cuando(f)}`)).join('')||'<p>No hay cerdas servidas.</p>'}</div>`;
+}
+/* ---------- Bodega ---------- */
+function vistaBodega(){
+  const B=bodega();
+  return `<div class="card"><h2>🏚️ Alimento en bodega</h2><p><small>Se calcula con lo anotado en <b>Alimentación</b>: los ingresos suman; el reparto, la devolución y la merma restan. Para empezar, anota como ingreso lo que hay hoy.</small></p>
+  <div class="acts">${btn('f:alimentacion','','➕ Anotar ingreso o reparto')}</div></div>
+  ${B.map(x=>`<div class="card"><h2>${x.bajo?'⚠️ ':''}${esc(x.tipo)}</h2>${x.ingreso?row('Queda',x.kg+' kg'):'<p><small>Falta anotar el ingreso a bodega para saber cuánto queda.</small></p>'}${row('Reparto diario promedio',x.diario?x.diario+' kg':'-')}${row('Alcanza para',x.quedan===null?'-':x.quedan+(x.quedan===1?' día':' días'))}
+  <label>Avisar cuando queden menos de (kg)</label><input type="number" min="0" inputmode="decimal" data-ajuste="min:${esc(x.tipo)}" value="${x.min||''}" placeholder="Vacío: avisa si alcanza para 5 días o menos"></div>`).join('')||'<div class="card"><p>Aún no hay alimento anotado.</p></div>'}`;
+}
+/* ---------- Engorde por lote ---------- */
+function engorde(){
+  const{L}=build(), ev=events();
+  return[...L.values()].map(l=>{
+    const k=clave(l.id), mios=ev.filter(e=>clave(e.d.lote)===k), pesos=mios.filter(e=>['lote','pesaje','destete'].includes(e.t)&&n(e.d.peso)>0).map(e=>({f:e.f,p:n(e.d.peso)}));
+    const a=pesos[0], z=pesos[pesos.length-1], dias=a&&z?days(a.f,z.f):0, entre=e=>a&&e.f>=a.f&&e.f<=z.f;
+    let kg=mios.filter(e=>e.t==='lote'&&entre(e)).reduce((s,e)=>s+n(e.d.alimentoKg),0);
+    if(!kg)kg=ev.filter(e=>e.t==='alimentacion'&&e.d.movimiento==='Consumo / Reparto Diario'&&clave(e.d.destino)===k&&entre(e)).reduce((s,e)=>s+n(e.d.alimentoKg),0);
+    const gana=dias>0?z.p-a.p:null;
+    return{l,a,z,dias,kg:redondo(kg),diaria:gana===null?null:Math.round(gana*1000/dias),conv:gana>0&&kg&&l.n>0?redondo(kg/(gana*l.n)):null};
+  });
+}
+function vistaEngorde(){
+  return `<div class="card"><h2>📈 Engorde por lote</h2><p><small>Anota al menos dos pesajes en fechas distintas y el alimento de cada lote. La conversión es aproximada: usa los animales que quedan en el lote.</small></p><div class="acts">${btn('f:pesaje','','⚖️ Anotar pesaje')}</div></div>
+  ${engorde().map(x=>`<div class="card"><h2>${esc(x.l.id)} • ${x.l.fase}</h2>${row('Animales',x.l.n)}${row('Primer peso',x.a?`${x.a.p} kg (${fmt(x.a.f)})`:'-')}${row('Último peso',x.z?`${x.z.p} kg (${fmt(x.z.f)})`:'-')}${row('Ganancia diaria por animal',x.diaria===null?'-':x.diaria+' g')}${row('Alimento entre pesajes',x.kg?x.kg+' kg':'-')}${row('Alimento por kg ganado',x.conv===null?'-':x.conv+' kg')}</div>`).join('')||'<div class="card"><p>Sin lotes todavía.</p></div>'}`;
+}
+/* ---------- Mejores y peores cerdas ---------- */
+function ranking(){
+  const R=new Map(), get=id=>{const k=clave(id);if(!R.has(k))R.set(k,{id:String(id).trim(),camadas:[],repite:0,abortos:0,baja:false});return R.get(k)};
+  for(const{t,d}of events()){
+    if(!d.idCerda)continue;const r=get(d.idCerda);
+    if(t==='parto')r.camadas.push({vivos:n(d.vivos),muertos:n(d.muertos),bajas:0});
+    if(t==='muerte'&&d.que==='Lechón (lactancia)'&&r.camadas.length)r.camadas[r.camadas.length-1].bajas+=n(d.cantidad);
+    if(t==='muerte'&&(d.que==='Cerda'||d.que==='Cerda descartada'))r.baja=true;
+    if(t==='diagnostico'){if(String(d.resultado).startsWith('Negativo'))r.repite++;if(d.resultado==='Aborto')r.abortos++}
+  }
+  return[...R.values()].filter(r=>!r.baja&&r.camadas.length).map(r=>{
+    const prom=k=>redondo(avg(r.camadas.map(k))), logrados=prom(c=>c.vivos-c.bajas);
+    const motivos=[];
+    if(r.camadas.length>=2&&logrados<8)motivos.push('menos de 8 lechones logrados por parto');
+    if(r.repite>=2)motivos.push('repitió celo '+r.repite+' veces');
+    if(r.abortos>=2)motivos.push(r.abortos+' abortos');
+    return{...r,logrados,vivos:prom(c=>c.vivos),muertos:prom(c=>c.muertos),bajas:prom(c=>c.bajas),motivos};
+  }).sort((a,b)=>b.logrados-a.logrados||(a.repite+a.abortos)-(b.repite+b.abortos));
+}
+function vistaRanking(){
+  const R=ranking();
+  return `<div class="card"><h2>🏆 Mejores y peores cerdas</h2><p><small>Ordenadas de mejor a peor por <b>lechones logrados por parto</b> (nacidos vivos menos muertos en lactancia). Con un solo parto todavía es pronto para decidir un descarte.</small></p></div>
+  ${R.map((r,i)=>`<div class="card"><h2>${i+1}. Cerda ${esc(r.id)} ${r.motivos.length?'<span class="tag" style="background:#ffd7d7">⚠️ Revisar descarte</span>':''}</h2>${row('Lechones logrados por parto',r.logrados)}${row('Partos anotados',r.camadas.length)}${row('Nacidos vivos / muertos por parto',r.vivos+' / '+r.muertos)}${row('Muertos en lactancia por parto',r.bajas)}${row('Repeticiones de celo / abortos',r.repite+' / '+r.abortos)}${r.motivos.length?`<p><small>Motivo: ${r.motivos.join(', ')}.</small></p>`:''}<div class="acts">${btn('ficha',r.id,'Ver ficha')}</div></div>`).join('')||'<div class="card"><p>Aparecerán cuando haya partos anotados.</p></div>'}`;
+}
+/* ---------- Verracos y semen ---------- */
+function verracos(){
+  const V=new Map(), get=id=>{const k=clave(id);if(!k)return null;if(!V.has(k))V.set(k,{id:String(id).trim(),info:{},col:[],serv:0,pre:0,neg:0,vivos:[],ultima:null});return V.get(k)};
+  const ev=events();
+  for(const{t,d,f}of ev){
+    if(t==='verraco'){const v=get(d.macho);if(v)v.info={...v.info,...d}}
+    if(t==='semen'){const v=get(d.macho);if(v){const x={f,d,apto:apto(d)};v.col.push(x);v.ultima=x}}
+  }
+  /* fertilidad: el resultado se asigna al verraco del último servicio de cada cerda */
+  const ult={};
+  for(const{t,d}of ev){
+    const s=clave(d.idCerda);if(!s)continue;
+    if(t==='servicio'){const v=V.get(clave(d.macho));ult[s]=v?{v,res:false}:null;if(v)v.serv++}
+    const u=ult[s];if(!u)continue;
+    if(t==='diagnostico'&&!u.res){u.res=true;String(d.resultado).startsWith('Positivo')?u.v.pre++:u.v.neg++}
+    if(t==='parto'){if(!u.res)u.v.pre++;u.v.vivos.push(n(d.vivos));ult[s]=null}
+  }
+  return[...V.values()];
+}
+const estadoSemen=x=>!x?'Sin recolecciones':x.apto===null?'❔ Falta motilidad o anormales':x.apto?'✅ Apto':'⛔ NO USAR';
+function vistaVerracos(){
+  const V=verracos();
+  return `<div class="card"><h2>🐗 Verracos y semen</h2><p><small>Apto: motilidad de 70 % o más <b>y</b> menos de 20 % de anormales. Control de calidad cada 30 días.</small></p>
+  <div class="acts">${btn('f:verraco','','➕ Nuevo verraco')}${btn('f:progsemen','','📅 Programar recolección')}${btn('f:semen','','🧪 Anotar recolección')}</div></div>
+  ${V.map(v=>`<div class="card"><h2>${esc(v.id)} <span class="tag">${estadoSemen(v.ultima)}</span></h2>${v.info.raza?row('Raza',v.info.raza):''}
+  ${row('Última recolección',v.ultima?fmt(v.ultima.f):'-')}${row('Recolecciones aptas',v.col.filter(x=>x.apto).length+' de '+v.col.length)}${row('Servicios con este verraco',v.serv)}${row('Preñez lograda',v.pre+v.neg?Math.round(v.pre*100/(v.pre+v.neg))+' % ('+v.pre+' de '+(v.pre+v.neg)+')':'-')}${row('Nacidos vivos por camada',v.vivos.length?redondo(avg(v.vivos)):'-')}
+  ${v.col.slice(-5).reverse().map(x=>row(`${fmt(x.f)} • Mot. ${x.d.motilidad??'-'} % • Anorm. ${x.d.anormales??'-'} %${x.d.volumen?' • '+x.d.volumen+' ml':''}${x.d.concentracion?' • '+x.d.concentracion+' mill./ml':''}${x.d.dosis?' • '+x.d.dosis+' dosis':''}`,x.apto===null?'❔':x.apto?'✅':'⛔')).join('')}
+  <div class="acts">${btn('f:semen',v.id,'🧪 Recolección')}${btn('f:progsemen',v.id,'📅 Programar')}</div></div>`).join('')||'<div class="card"><p>Registra el primer verraco.</p></div>'}
+  <p style="font-size:.8rem">Para que se calcule la preñez, escribe en cada servicio el mismo nombre del verraco.</p>`;
+}
+function guardarAjuste(nombre,valor){add('ajuste','Ajuste de aviso',{nombre,valor:String(n(valor))});toast('✅ Aviso guardado');render()}
+/* ---------- Avisos con la app cerrada ---------- */
+const b64u=b=>btoa(String.fromCharCode(...new Uint8Array(b))).replace(/\+/g,'-').replace(/\//g,'_').replace(/=+$/,'');
+const bin=s=>Uint8Array.from(atob(s.replace(/-/g,'+').replace(/_/g,'/')),c=>c.charCodeAt(0));
+async function llaves(t){
+  let k=await api(db('granja/config/vapid',t));
+  if(k?.publica)return k;
+  if(!ses.admin)throw new Error('Primero el dueño debe activar los avisos en su teléfono.');
+  const p=await crypto.subtle.generateKey({name:'ECDSA',namedCurve:'P-256'},true,['sign','verify']);
+  k={publica:b64u(await crypto.subtle.exportKey('raw',p.publicKey)),privada:(await crypto.subtle.exportKey('jwk',p.privateKey)).d};
+  await api(db('granja/config/vapid',t),{method:'PUT',body:JSON.stringify(k)});
+  return k;
+}
+async function suscribir(){
+  if(!('serviceWorker' in navigator)||!('PushManager' in window))throw new Error('Este navegador no permite avisos con la app cerrada.');
+  const t=await idToken(), k=await llaves(t), reg=await navigator.serviceWorker.ready;
+  let s=await reg.pushManager.getSubscription();
+  if(s&&s.options?.applicationServerKey&&b64u(s.options.applicationServerKey)!==k.publica){await s.unsubscribe();s=null}
+  s=s||await reg.pushManager.subscribe({userVisibleOnly:true,applicationServerKey:bin(k.publica)});
+  const h=b64u(await crypto.subtle.digest('SHA-256',new TextEncoder().encode(s.endpoint))).slice(0,32);
+  await api(db('granja/push/'+h,t),{method:'PUT',body:JSON.stringify({uid:ses.uid,sub:s.toJSON()})});
+  localStorage.setItem('porcino_push',ses.uid);
+}
+const conPush=()=>localStorage.getItem('porcino_push')===ses?.uid&&'Notification' in window&&Notification.permission==='granted';
+/* Lista que lee el envío de las 7:00: así usa las mismas reglas que la app */
+const agenda=()=>tasks().map(t=>({quien:t.quien,txt:t.txt,f:t.f,desde:t.desde}));
+/* ---------- Respaldo semanal y cambio de día ---------- */
+const sinRespaldo=()=>ses?.admin&&records.length&&days(localStorage.getItem('porcino_respaldo')||'2000-01-01',hoyISO())>=7;
+let ultimoDia=hoyISO();
+function cambioDeDia(){
+  const h=hoyISO();if(h===ultimoDia)return;
+  if(fecha===ultimoDia)fecha=h;
+  if(INF.dia===ultimoDia)INF.dia=h;
+  if(mes===ultimoDia.slice(0,7))mes=h.slice(0,7);
+  ultimoDia=h;
+  if(!['INPUT','SELECT','TEXTAREA'].includes(document.activeElement?.tagName)&&!view.startsWith('f:')&&view!=='corregir'&&view!=='cierre')render();
 }
 
 /* ---------- Vistas ---------- */
@@ -405,18 +626,21 @@ const tile=(go,icon,label,badge)=>`<button class="tile" data-go="${go}"><span cl
 const btn=(go,a,text)=>`<button data-go="${go}" data-v="${esc(a)}">${text}</button>`;
 
 function inicio(){
-  const{S,L}=build(), t=tasks(S), w=week(fecha);
+  const{S,L}=build(), t=pendientes(), w=week(fecha);
   const vivas=[...S.values()].filter(c=>c.estado!=='Baja').length, enLotes=[...L.values()].reduce((a,l)=>a+Math.max(0,l.n),0);
   return `<div class="card"><div class="two">
     <div><label>Granja</label><input data-head="granja" value="${esc(head.granja)}" placeholder="Nombre de la granja"></div>
     <div><label>Responsable</label><input value="${esc(head.responsable)}" readonly></div></div>
     <label>Fecha de trabajo (Año ${w.y} • Semana ${w.w})</label><input type="date" id="fecha" value="${fecha}">
-    ${t.filter(x=>x[1]==='parto'||x[1]==='servicio').slice(0,5).map(([c,,txt,f])=>`<button class="item" data-go="ficha" data-v="${esc(c.id)}">🔔 <b>${esc(c.id)}</b> — ${txt}: ${fmt(f)} (${sem(f)})</button>`).join('')}
-    ${'Notification' in window&&Notification.permission!=='granted'?'<div class="acts"><button data-do="avisos">🔔 Activar notificaciones</button></div>':''}
+    ${fecha!==hoyISO()?`<p style="color:#b00020"><b>⚠️ Estás anotando con fecha ${fmt(fecha)}, no la de hoy.</b></p>`:''}
+    ${t.slice(0,5).map(x=>`<button class="item" data-go="tareas">${x.tipo==='alerta'?'':'🔔 '}<b>${esc(x.quien)}</b> — ${esc(x.txt)}${x.tipo==='alerta'?'':': '+cuando(x.f)}</button>`).join('')}
+    ${conPush()?'':'<div class="acts"><button data-do="avisos">🔔 Activar avisos en este teléfono</button></div>'}
+    ${sinRespaldo()?'<div class="acts"><button data-do="json">💾 Toca para hacer el respaldo semanal</button></div>':''}
     <div class="row"><span>Cerdas activas</span><span>${vivas}</span></div><div class="row"><span>Animales en lotes</span><span>${enLotes}</span></div></div>
   <div class="grid">
   ${tile('tareas','📋','Tareas',t.length)}${tile('cerdas','🪪','Ficha de cerdas')}${tile('f:cerda','➕','Nueva cerda')}
-  ${['servicio','diagnostico','parto','adopcion','destete','lote','muerte','traslado','venta','sanidad','observacion','incidencia','alimentacion','pesaje','compra','semen','ambiente'].map(k=>tile('f:'+k,FORMS[k][1],FORMS[k][0])).join('')}
+  ${['servicio','diagnostico','parto','adopcion','destete','lote','muerte','traslado','venta','sanidad','observacion','incidencia','alimentacion','pesaje','compra','ambiente'].map(k=>tile('f:'+k,FORMS[k][1],FORMS[k][0])).join('')}
+  ${tile('verracos','🐗','Verracos y semen')}${tile('bodega','🏚️','Bodega')}${tile('engorde','📈','Engorde por lote')}${tile('ranking','🏆','Mejores cerdas')}
   ${tile('mes','📊','Informes PDF y Excel')}${tile('inventario','📦','Inventario')}${tile('registros','🗂️','Registros')}${tile('cierre','✅','Cierre del día')}
   </div>`;
 }
@@ -425,6 +649,7 @@ function input(f,val,S,L){
   if(f.type==='select'){const o=val&&!f.options.includes(val)?[val,...f.options]:f.options;return `<select ${id}>${o.map(x=>`<option ${x===val?'selected':''}>${esc(x)}</option>`).join('')}</select>`}
   if(f.type==='textarea')return `<textarea ${id} ${req}>${esc(val)}</textarea>`;
   if(f.type==='cerda'||f.type==='lote')return `<input ${id} list="l_${f.type}" value="${esc(val)}" autocomplete="off" ${req}>`;
+  if(f.type==='verraco')return `<input ${id} list="l_verraco" value="${esc(val)}" autocomplete="off" ${req}>`;
   if(f.type==='number')return `<input ${id} type="number" min="0" step="any" inputmode="decimal" value="${esc(val)}" ${req}>`;
   return `<input ${id} type="${f.type}" value="${esc(val)}" ${req}>`;
 }
@@ -432,11 +657,11 @@ function form(key,values,extra=''){
   const{S,L}=build(), list=(id,m)=>`<datalist id="${id}">${[...m.values()].map(x=>`<option value="${esc(x.id)}">`).join('')}</datalist>`;
   return `<form class="card" id="entry" data-key="${key}"><h2>${FORMS[key][1]} ${FORMS[key][0]}</h2>
   ${FORMS[key][2].map(f=>`<label>${f.label}${f.required?' *':''}</label>${input(f,values[f.id]??f.def??'',S,L)}`).join('')}
-  ${list('l_cerda',S)}${list('l_lote',L)}${extra}<p><button class="ok">💾 Guardar</button></p></form>`;
+  ${list('l_verraco',new Map(verracos().map(v=>[v.id,v])))}${list('l_cerda',S)}${list('l_lote',L)}${extra}<p><button class="ok">💾 Guardar</button></p></form>`;
 }
 function recordCard(r){
   const def=(FORMS[r.moduloId]||[])[2]||[];
-  const lines=Object.entries(r.data).filter(([k])=>k!=='firmaImg').map(([k,v])=>`<div><b>${esc((def.find(f=>f.id===k)||{}).label||k)}:</b> ${esc(v)}</div>`).join('');
+  const lines=Object.entries(r.data).filter(([k])=>k!=='firmaImg'&&k!=='tarea').map(([k,v])=>`<div><b>${esc((def.find(f=>f.id===k)||{}).label||k)}:</b> ${esc(v)}</div>`).join('');
   const img=String(r.data.firmaImg||'').startsWith('data:image/png')?`<img src="${esc(r.data.firmaImg)}" alt="Firma" style="max-height:55px">`:'';
   return `<div class="card"><h2 class="${r.estado==='ANULADO'?'anulado':''}">${esc(title(r))}</h2><div style="font-size:.88rem">${lines}${img}</div>
   <p style="font-size:.75rem">📅 ${fmt(r.fecha)} • ${esc(r.responsable)} <span class="tag">${r.estado==='ANULADO'?'ANULADO':r.correcciones.length?'CORREGIDO':'ACTIVO'}</span></p>
@@ -447,9 +672,11 @@ function recordCard(r){
 const VIEWS={
   inicio,
   mes(){return vistaInformes()},
-  tareas(){const{S}=build(), t=tasks(S), partos=[...S.values()].filter(enCurso).map(c=>[c,addDays(c.servicio,114)]).sort((a,b)=>a[1].localeCompare(b[1]));
-    return `<div class="card"><h2>📋 Tareas pendientes</h2>${t.map(([c,k,txt,f])=>`<button class="item" data-go="f:${k}" data-v="${esc(c.id)}"><b>${esc(c.id)}</b> — ${txt}<br><small>${fmt(f)} • ${sem(f)} ${f<fecha?'(atrasada)':''}</small></button>${calendario(txt+' cerda '+c.id,f)}`).join('')||'<p>No hay tareas pendientes.</p>'}</div>
-    <div class="card"><h2>🍼 Próximos partos</h2>${partos.map(([c,f])=>`${row('Cerda '+c.id,fmt(f)+' • '+sem(f))}${calendario('Parto cerda '+c.id,f)}`).join('')||'<p>No hay cerdas servidas.</p>'}</div>`},
+  tareas(){return vistaTareas()},
+  bodega(){return vistaBodega()},
+  engorde(){return vistaEngorde()},
+  ranking(){return vistaRanking()},
+  verracos(){return vistaVerracos()},
   cerdas(){const{S}=build();return `<div class="card"><h2>🪪 Cerdas</h2><input id="buscar" placeholder="Buscar número">${[...S.values()].filter(c=>verBajas||c.estado!=='Baja').map(c=>`<button class="item sow" data-go="ficha" data-v="${esc(c.id)}"><b>${esc(c.id)}</b> <span class="tag">${c.estado}</span> <small>${esc(c.info.ubicacion)}${enCurso(c)?`<br>Servicio ${sem(c.servicio)} • ${tiempo(c.servicio,fecha)} • Parto ${fmt(addDays(c.servicio,114))}`:''}</small></button>`).join('')||'<p>No hay cerdas activas.</p>'}<div class="acts"><button data-do="bajas">${verBajas?'Ocultar dadas de baja':'Ver dadas de baja ('+[...S.values()].filter(c=>c.estado==='Baja').length+')'}</button></div></div>`},
   ficha(){
     const c=build().S.get(String(arg).toUpperCase());if(!c)return VIEWS.cerdas();
@@ -464,7 +691,7 @@ const VIEWS={
     ${camada}
     ${c.servicio?row('Semana de servicio',sem(c.servicio))+row('Grupo de servicio',week(c.servicio).y+' - '+week(c.servicio).w):''}
     ${enCurso(c)?row('Tiempo de gestación',tiempo(c.servicio,fecha))+row('Semana de parto',sem(addDays(c.servicio,114)))+calendario('Parto cerda '+c.id,addDays(c.servicio,114),'📅 Poner parto en el calendario'):''}
-    ${c.estado==='Lactante'?row('Tiempo de lactancia',tiempo(c.parto,fecha)):''}
+    ${c.estado==='Lactante'?row('Tiempo de lactancia',tiempo(c.parto,fecha))+row('Destete (viernes)',fmt(destetePrevisto(c.parto))):''}
     ${c.estado==='Vacía'&&c.monta?row('Próxima monta',fmt(c.monta)+' • '+sem(c.monta))+calendario('Monta cerda '+c.id,c.monta,'📅 Poner monta en el calendario'):''}
     ${row('Días en este estado',desde?days(desde,fecha):'-')}${row('Parto esperado',c.estado==='Servida'||c.estado==='Gestante'?fmt(addDays(c.servicio,114)):'-')}${row('Lechones con la cerda',c.estado==='Lactante'?c.lechones:'-')}
     ${row('Partos (paridad)',n(i.paridad)+c.partos.length)}${row('Ubicación',i.ubicacion)}${row('Nacimiento',fmt(i.nacimiento))}${row('Arete',i.arete)}${row('Raza',i.raza)}${row('Tetas',i.tetas)}${row('Chip RFID',i.rfid)}${row('ID nacional',i.idNacional)}${row('Padre',i.padre)}${row('Madre',i.madre)}
@@ -475,7 +702,7 @@ const VIEWS={
     return `<div class="card"><h2>📦 Cerdas</h2>${est.map(e=>row(e,[...S.values()].filter(c=>c.estado===e).length)).join('')}${row('Lechones en lactancia',lech)}</div>
     <div class="card"><h2>📅 Grupos por semana de servicio</h2>${Object.entries([...S.values()].filter(enCurso).reduce((o,c)=>{const w=week(c.servicio),k=w.y+' - Sem. '+String(w.w).padStart(2,'0');(o[k]=o[k]||[]).push(c.id);return o},{})).sort().map(([k,v])=>row(k,v.join(', '))).join('')||'<p>No hay cerdas servidas.</p>'}</div>
     <div class="card"><h2>Lotes</h2>${[...L.values()].map(l=>row(`${l.id} • ${l.fase}${l.ubicacion?' • '+l.ubicacion:''}`,`${l.n} animales${l.peso?' • '+l.peso+' kg':''}`)).join('')||'<p>Sin lotes todavía.</p>'}</div>`},
-  registros(){return `<div class="card"><h2>🗂️ Registros (${records.filter(r=>!eliminado(r)).length})</h2><div class="acts"><button data-do="csv">📥 Excel</button><button data-do="json">💾 Respaldo</button><button data-do="restaurar">📂 Restaurar</button></div><input type="file" id="file" accept=".json" hidden></div>${records.filter(r=>!eliminado(r)).slice(0,100).map(recordCard).join('')}`},
+  registros(){return `<div class="card"><h2>🗂️ Registros (${records.filter(r=>!eliminado(r)).length})</h2><div class="acts"><button data-do="json">💾 Respaldo</button><button data-do="restaurar">📂 Restaurar</button></div><input type="file" id="file" accept=".json" hidden></div>${records.filter(r=>!eliminado(r)).slice(0,100).map(recordCard).join('')}`},
   corregir(){const r=records.find(x=>x.id===arg);if(!r)return inicio();
     return form(r.moduloId,r.data,`<label>Acción</label><select id="accion"><option>CORREGIR</option><option>ANULAR</option></select><label>Motivo *</label><input id="motivo" required><label>Firma / iniciales *</label><input id="firma" value="${esc(ses.nombre)}" readonly>`)},
   cierre(){const hoy=records.filter(r=>r.fecha===fecha&&r.estado!=='ANULADO'&&r.moduloId!=='cierre'), ev=events().filter(e=>e.f===fecha), sum=(t,k,fil=()=>1)=>ev.filter(e=>e.t===t&&fil(e.d)).reduce((a,e)=>a+n(e.d[k]),0);
@@ -484,7 +711,7 @@ const VIEWS={
   nube(){const p=pending().length;
     const users=ses.admin&&members?tarjetaPersonas():'';
     return `<div class="card"><h2>👤 ${esc(ses.nombre)}</h2>${row('Correo',ses.correo)}${row('Internet',navigator.onLine?'Conectado':'Sin señal')}${row('Registros por subir',p)}${row('Nube',syncMsg||'Activa')}
-    <div class="acts"><button data-do="sync">🔄 Sincronizar ahora</button>${ses.admin?'<button data-do="personas">👥 Actualizar personas</button>':''}<button data-do="salir">Cerrar sesión</button></div></div>${users}`}
+    <div class="acts"><button data-do="sync">🔄 Sincronizar ahora</button><button data-do="avisos">🔔 Avisos en este teléfono</button>${ses.admin?'<button data-do="personas">👥 Actualizar personas</button>':''}<button data-do="salir">Cerrar sesión</button></div></div>${users}`}
 };
 let modo='entrar';
 function acceso(){
@@ -500,7 +727,7 @@ function acceso(){
 function render(){
   const k=view.startsWith('f:')?view.slice(2):null;
   let values={};
-  if(k&&arg){values={idCerda:arg};if(k==='cerda')values=build().S.get(arg.toUpperCase())?.info||values,values={...values,idCerda:arg};if(k==='muerte')values.que='Cerda';if(k==='sanidad'){const c=build().S.get(arg.toUpperCase());values.que=c&&c.estado==='Lactante'?'Lechones (con la madre)':'Cerda';if(c&&c.estado==='Lactante')values.animalesTratados=c.lechones}}
+  if(k&&arg){values={idCerda:arg,macho:arg};if(k==='cerda')values=build().S.get(arg.toUpperCase())?.info||values,values={...values,idCerda:arg};if(k==='muerte')values.que='Cerda';if(k==='sanidad'){const c=build().S.get(arg.toUpperCase());values.que=c&&c.estado==='Lactante'?'Lechones (con la madre)':'Cerda';if(c&&c.estado==='Lactante')values.animalesTratados=c.lechones}}
   if(!dentro()){$('#main').innerHTML=acceso();$('#back').hidden=true;status();return}
   $('#main').innerHTML=k?form(k,values):VIEWS[view]();
   $('#back').hidden=view==='inicio';
@@ -526,6 +753,8 @@ function check(key,d){
   if(key==='sanidad'&&!(d.que==='Lechones (con la madre)'||d.que==='Cerda'?d.idCerda:d.que==='Animales de lote'?d.lote:d.area)){alert(d.que==='Otro'?'Escribe el detalle.':d.que==='Animales de lote'?'Indica el lote.':'Indica el número de la cerda.');return false}
   if(key==='muerte'&&!(d.que==='Animal de lote'?d.lote:d.idCerda)){alert('Indica la cerda o el lote.');return false}
   if((key==='venta'||key==='pesaje'||key==='traslado')&&!d.lote&&!d.idCerda){alert('Indica el lote o la cerda.');return false}
+  if(key==='semen'&&apto(d)===false&&!confirm(`⛔ Este semen NO ES APTO (motilidad ${d.motilidad} %, anormales ${d.anormales} %). No se debe usar. ¿Guardar el resultado?`))return false;
+  if(key==='servicio'&&d.macho){const v=verracos().find(x=>clave(x.id)===clave(d.macho));if(v?.ultima?.apto===false&&!confirm(`⛔ La última recolección de ${v.id} salió NO APTA. ¿Registrar el servicio de todos modos?`))return false}
   const{S,L}=build(), c=d.idCerda&&S.get(d.idCerda.toUpperCase());
   const need={servicio:['Vacía','Servida'],diagnostico:['Servida','Gestante'],parto:['Servida','Gestante'],destete:['Lactante'],adopcion:['Lactante']}[key];
   if(need&&!c)return confirm(`La cerda ${d.idCerda} no está registrada. ¿Guardar de todos modos?`);
@@ -542,12 +771,13 @@ document.addEventListener('submit',async e=>{
       const r=records.find(x=>x.id===arg), accion=$('#accion').value, motivo=$('#motivo').value.trim(), firma=$('#firma').value.trim();
       if(!motivo||!firma)return alert('Indica el motivo y la firma.');
       r.correcciones.push({fechaHora:new Date().toISOString(),accion,motivo,firma,datosAnteriores:{...r.data}});
-      if(accion==='ANULAR')r.estado='ANULADO';else r.data=d;
+      if(accion==='ANULAR')r.estado='ANULADO';else r.data=r.data.tarea?{...d,tarea:r.data.tarea}:d;
       if(!persist())return;sync();toast('✏️ Corrección guardada');return go('registros');
     }
     if(!check(key,d)||!add(key,FORMS[key][0],d))return;
     toast(navigator.onLine?'✅ Guardado':'✅ Guardado en el teléfono');
-    const id=d.idCerda;
+    const id=d.idCerda;avisar();
+    if(['semen','verraco','progsemen'].includes(key))return go('verracos');
     return id&&['cerda','servicio','diagnostico','parto','destete','adopcion','observacion','sanidad'].includes(key)?go('ficha',id):go('inicio');
   }
   if(f.id==='cerrar'){
@@ -561,8 +791,8 @@ document.addEventListener('click',e=>{
   const a=e.target.closest('[data-anular]');
   if(a){const motivo=prompt('Motivo de la anulación:'),firma=motivo&&ses.nombre;if(!firma)return;const r=records.find(x=>x.id===a.dataset.anular);r.estado='ANULADO';r.correcciones.push({fechaHora:new Date().toISOString(),accion:'ANULAR',motivo,firma,datosAnteriores:{...r.data}});persist();sync();return render()}
   const d=e.target.closest('[data-do]')?.dataset.do;
-  if(d==='csv'){const h=hojasModulos(records);if(h.length)guardar(xlsx(h),`Registros_NICCHITTA_${fecha}.xlsx`);else toast('No hay registros')}
   if(d==='avisos')activarAvisos();
+  const tt=e.target.closest('[data-tarea]');if(tt){const a=tt.dataset.a;marcarTarea(tt.dataset.tarea,a==='manana'?'mover':a,a==='manana'?addDays(hoyISO(),1):undefined)}
   if(d==='bajas'){verBajas=!verBajas;render()}
   const del=e.target.closest('[data-eliminar]');if(del)eliminarCerda(del.dataset.eliminar);
   if(d==='xlsx'){
@@ -571,11 +801,12 @@ document.addEventListener('click',e=>{
     toast('📥 Excel descargado')}
   if(d==='pdf'){guardar(informePdf(),nombreInforme(informe(),'pdf'));toast('📥 PDF descargado')}
   if(d==='pdfshare')compartirPdf();
+  if(d==='json'){localStorage.setItem('porcino_respaldo',hoyISO());setTimeout(render,300)}
   if(d==='json')download(JSON.stringify(records),'Respaldo_Porcino_'+fecha+'.json','application/json');
   if(d==='restaurar')$('#file').click();
   if(d==='borrarFirma'){const c=$('#sig');c.getContext('2d').clearRect(0,0,c.width,c.height);ink=false}
   if(d==='sync')sync(true);
-  if(d==='salir'){if(!confirm('¿Cerrar sesión?'))return;members=null;view='inicio';modo='entrar';setSes(null);localStorage.removeItem(SKEY);render()}
+  if(d==='salir'){if(!confirm('¿Cerrar sesión?'))return;members=null;view='inicio';modo='entrar';setSes(null);localStorage.removeItem('porcino_push');navigator.serviceWorker?.ready.then(r=>r.pushManager?.getSubscription()).then(x=>x?.unsubscribe()).catch(()=>{});localStorage.removeItem(SKEY);render()}
   if(d==='modo'){modo=modo==='registro'?'entrar':'registro';render()}
   if(d==='clave')recuperar();
   if(d==='copiar')navigator.clipboard?.writeText(ses.uid).then(()=>toast('Código copiado'));
@@ -590,6 +821,8 @@ document.addEventListener('input',e=>{
 });
 document.addEventListener('change',async e=>{
   if(e.target.id.startsWith('i_')){const k=e.target.id.slice(2);INF[k]=k==='detalle'?e.target.checked:k==='dia'?e.target.value||fecha:e.target.value;render();return}
+  if(e.target.dataset.mover&&e.target.value)return marcarTarea(e.target.dataset.mover,'mover',e.target.value);
+  if(e.target.dataset.ajuste)return guardarAjuste(e.target.dataset.ajuste,e.target.value);
   if(e.target.id==='mes'){mes=e.target.value||fecha.slice(0,7);render()}
   if(e.target.id==='fecha'){fecha=e.target.value||iso(new Date());render()}
   if(e.target.id==='file'&&e.target.files[0]){
@@ -677,7 +910,9 @@ async function administrador(uid,ok){
   catch(e){alert(msg(e))}
 }
 async function aprobar(uid,ok){
-  try{const t=await idToken();await api(db('miembros/'+uid,t),{method:'PUT',body:JSON.stringify(ok)});toast(ok?'✅ Persona aprobada':'Acceso retirado');await personas(true)}
+  try{const t=await idToken();await api(db('miembros/'+uid,t),{method:'PUT',body:JSON.stringify(ok)});
+    if(!ok){const p=await api(db('granja/push',t))||{};for(const[h,x]of Object.entries(p))if(x.uid===uid)await api(db('granja/push/'+h,t),{method:'DELETE'})}
+    toast(ok?'✅ Persona aprobada':'Acceso retirado');await personas(true)}
   catch(e){alert(msg(e))}
 }
 let again=false;
@@ -697,9 +932,10 @@ async function sync(manual){
       const has=new Map(remote.map(r=>[r.id,stamp(r)])), up=records.filter(r=>has.get(r.id)!==stamp(r));
       const sent=Object.fromEntries(records.map(r=>[r.id,stamp(r)]));
       if(up.length)await api(url,{method:'PATCH',body:JSON.stringify(Object.fromEntries(up.map(r=>[r.id,r])))});
-      localStorage.setItem(SKEY,JSON.stringify(sent));syncMsg='Sincronizada '+new Date().toLocaleTimeString();
+      localStorage.setItem(SKEY,JSON.stringify(sent));
+      await api(db('granja/agenda',t),{method:'PUT',body:JSON.stringify(agenda())});syncMsg='Sincronizada '+new Date().toLocaleTimeString();
       /* no redibujar formularios a medio llenar */
-      if(records.length!==before&&['inicio','tareas','cerdas','ficha','inventario','registros'].includes(view)&&!['INPUT','SELECT'].includes(document.activeElement.tagName))render();
+      if(records.length!==before&&['inicio','tareas','cerdas','ficha','inventario','registros','verracos','bodega','engorde','ranking'].includes(view)&&!['INPUT','SELECT'].includes(document.activeElement.tagName))render();
       if(view==='nube')render();
       if(manual)toast('☁️ Todo sincronizado');
     }
@@ -708,8 +944,8 @@ async function sync(manual){
   if(again){again=false;sync()}
 }
 addEventListener('online',()=>sync());addEventListener('offline',status);
-document.addEventListener('visibilitychange',()=>{if(!document.hidden){sync();avisar()}});
-setInterval(()=>sync(),60000);
+document.addEventListener('visibilitychange',()=>{if(!document.hidden){cambioDeDia();sync();avisar()}});
+setInterval(()=>{cambioDeDia();sync()},60000);
 render();sync();avisar();
 setInterval(avisar,3600000);
 
