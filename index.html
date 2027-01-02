@@ -687,7 +687,8 @@ function inicio(){
   <input class="dato nombre" data-head="granja" value="${esc(head.granja)}" aria-label="Granja" placeholder="Nombre de la granja" style="${pn(90,238,326,276)}">
   <div class="dato lapiz" style="${pn(329,240,356,274)}">✏️</div>
   <div class="dato rot" style="${pn(426,207,692,235)}">Responsable</div>
-  <div class="dato nombre" style="${pn(426,238,692,276)}">${esc(head.responsable)}</div>
+  <input class="dato nombre" id="resp" value="${esc(head.responsable)}" aria-label="Responsable" placeholder="Tu nombre" maxlength="40" style="${pn(426,238,664,276)}">
+  <div class="dato lapiz" style="${pn(667,240,694,274)}">✏️</div>
   <div class="dato rot" style="${pn(34,292,362,312)};font-size:2.7cqw">Fecha de trabajo</div>
   <div class="dato" style="${pn(34,313,366,333)};font-size:2.3cqw">(Año ${w.y} • Semana ${w.w})</div>
   <div class="dato fechaver" style="${pn(82,340,356,384)}">${fmt(fecha).split('/').join(' / ')}</div>
@@ -880,7 +881,21 @@ document.addEventListener('input',e=>{
   const h=e.target.dataset.head;if(h){head[h]=e.target.value.trim();localStorage.setItem(HKEY,JSON.stringify(head))}
   if(e.target.id==='buscar'){const q=e.target.value.toUpperCase();document.querySelectorAll('.sow').forEach(b=>b.style.display=b.dataset.v.toUpperCase().includes(q)?'':'none')}
 });
+/* nombre del responsable: es el nombre de la cuenta, cada quien cambia el suyo */
+async function subirNombre(t){
+  if(!ses?.nombrePend)return;
+  await api(db('usuarios/'+ses.uid,t),{method:'PUT',body:JSON.stringify({nombre:ses.nombre,correo:ses.correo})});
+  const{nombrePend,...resto}=ses;setSes(resto);
+}
 document.addEventListener('change',async e=>{
+  if(e.target.id==='resp'){
+    const n=e.target.value.trim();
+    if(!n){e.target.value=ses.nombre;toast('Escribe un nombre');return}
+    if(n===ses.nombre)return;
+    setSes({...ses,nombre:n,nombrePend:true});e.target.value=n;toast('Nombre cambiado');
+    try{await subirNombre(await idToken())}catch(x){}
+    return;
+  }
   if(e.target.id.startsWith('i_')){const k=e.target.id.slice(2);INF[k]=k==='detalle'?e.target.checked:k==='dia'?e.target.value||fecha:e.target.value;render();return}
   if(e.target.dataset.mover&&e.target.value)return marcarTarea(e.target.dataset.mover,'mover',e.target.value);
   if(e.target.dataset.ajuste)return guardarAjuste(e.target.dataset.ajuste,e.target.value);
@@ -984,6 +999,7 @@ async function sync(manual){
   try{
     const t=await idToken(), antes=dentro();
     await permisos(t);
+    await subirNombre(t);
     if(!dentro()){if(antes)render();else if(manual)toast('Aún no te han aprobado')}
     else{
       if(!antes){view='inicio';render()}
